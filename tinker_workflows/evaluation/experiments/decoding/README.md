@@ -14,7 +14,7 @@ At temperature 1, 4B solved 12/32, 9B solved 18/32 and 35B-A3B solved 11/32. At 
 
 ## Can sampling rescue a hard question?
 
-We screened 24 randomly drawn MATH-500 problems at temperature 0.1. Qwen3.5-4B missed ten twice. On the first eight misses in draw order, we gave both models four fresh attempts per temperature, each capped at 4,096 tokens. Raising temperature from 0.1 to 0.75 took 4B from **one to two solves** and 9B from **two to four**. At 1.25 they fell to zero and two. Most attempts hit the cap. Eight questions selected on 4B are too few to establish a general size effect.
+We screened 24 randomly drawn MATH-500 problems at temperature 0.1. Qwen3.5-4B missed ten twice. On the first eight misses in draw order, we gave both models four fresh attempts per temperature, each capped at 4,096 tokens. Raising temperature from 0.1 to 0.75 took 4B from **one to two solves** and 9B from **two to four**. At 1.25 they fell to zero and two. Most attempts hit the cap. Eight questions selected on 4B are too few to establish a general size effect. [Fresh-seed comparison on MATH levels 3–5](hard-math.md)
 
 ## One long attempt or four short ones?
 
@@ -83,3 +83,13 @@ Of four candidate forks tested on successful trajectories, this looked most prom
 We replayed two GSM8K items that succeeded at all three temperatures, holding the seed fixed within each item. Each strip shows the mean of −log₂(p) over 24 consecutive sampled tokens, using Tinker’s returned log probabilities. Teal marks the end of reasoning. White space beyond each strip reflects different completion lengths.
 
 On the sprint problem at temperature 1.25, the darkest window contains the garbled phrase “Rest surices”; the model still delivered the correct final answer, 540. A pale window contains routine multiplication. These contrasts locate predictable execution and candidate exploration. Surprisal alone cannot distinguish a useful alternative strategy from a wording glitch.
+
+## Can the first non-greedy token rescue a capped trajectory?
+
+![Qwen3.5-4B first-disagreement interventions with rolling surprisal](first-disagreement.svg)
+
+Six of 32 GSM8K items met both criteria: greedy decoding hit the 1,024-token cap without a correct final box, and at least one of four temperature-1 attempts stopped with a correct box. For each item we took the lowest successful seed. At the first differing generated token ID (diamond), we substituted the sampled token, then decoded greedily for the remaining budget. Colors describe the successful temperature-1 reference; the label at right grades the intervention.
+
+**Four of six recovered.** In all four, the very first generated token changed from `Thinking` to `The`. Janet’s egg problem then finished correctly in 436 tokens. The two unsuccessful primary interventions occurred at positions 19 and 41 (1-based). Replaying the greedy token at each fork reproduced the entire original greedy output exactly.
+
+Testing every successful reference seed yielded 6/10 successful substitutions, or 5/9 distinct item–prefix–token interventions after deduplicating one repeated fork. Five of the six items could be rescued by at least one substitution. This is conditional on observing a successful temperature-1 reference. Cap exhaustion alone does not diagnose rumination.

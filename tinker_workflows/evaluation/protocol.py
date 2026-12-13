@@ -47,8 +47,31 @@ def load_dataset(path):
 def grade_completion(decoded, gold_answer):
     """Return the last visible box and whether it matches the gold answer."""
     _, _, visible = decoded.partition("</think>")
+    return grade_visible(visible, gold_answer)
+
+
+def grade_visible(visible, gold_answer):
     answer = last_box(visible)
     correct = bool(answer is not None and verify(
         parse("$" + gold_answer + "$"), parse("$" + answer + "$"),
     ))
     return answer, correct
+
+
+def load_few_shot(choice, directory):
+    if choice == "default":
+        return FEWSHOT
+    if choice == "off":
+        return []
+    return validate_few_shot(json.loads((directory / choice).read_text()))
+
+
+def validate_few_shot(messages):
+    if not isinstance(messages, list) or len(messages) % 2:
+        raise ValueError("Few-shot JSON must contain complete user/assistant pairs.")
+    for index, message in enumerate(messages):
+        role = ("user", "assistant")[index % 2]
+        if (not isinstance(message, dict) or message.get("role") != role
+                or not isinstance(message.get("content"), str) or not message["content"].strip()):
+            raise ValueError("Few-shot messages must alternate user and assistant with nonempty text.")
+    return messages

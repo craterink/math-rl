@@ -1,6 +1,6 @@
 # Tinker runner
 
-Run boxed-answer math evaluations with a Tinker-hosted Qwen chat model or a saved Qwen3.5-4B sampler checkpoint. The runner samples once per question at temperature 1.0, grades the last visible box with Math Verify, and saves completions and grades to JSONL.
+Run boxed-answer math evaluations with a Tinker-hosted Qwen chat model or a saved Qwen3.5-4B sampler checkpoint. By default the runner samples once per question at temperature 1.0, grades the last visible box with Math Verify, and saves completions and grades to JSONL.
 
 From the repository root, install with `uv pip install -r tinker_workflows/evaluation/requirements.txt`. Set `TINKER_API_KEY` in your environment or in `tinker_workflows/evaluation/.env`.
 
@@ -30,3 +30,33 @@ python -m tinker_workflows.evaluation.evaluate --model "$MODEL" --benchmark "$BE
 ```
 
 Omit `--limit` to evaluate the full split. The default generation cap is 1,024 tokens. To evaluate a saved Qwen3.5-4B sampler, replace `--model "$MODEL"` with `--checkpoint "$CHECKPOINT"`, where `CHECKPOINT` is a Tinker sampler URI.
+
+## Prompt and sampling controls
+
+The default prompt includes one worked example that counts the letters “r” in “strawberry” and boxes the result. All modes append the same boxed-answer instruction to the question.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--few-shot` | `default` | Keep the worked example, use `off` to omit it, or supply a JSON file of alternating user and assistant messages. Relative paths resolve from the working directory. |
+| `--temperature` | `1.0` | Use `0` for greedy decoding. |
+| `--top-p` | `1.0` | Nucleus sampling probability. |
+| `--top-k` | `-1` | Maximum candidate tokens per step. −1 leaves the candidate count unrestricted. |
+| `--seed` | unset | Optional sampling seed. |
+| `--max-tokens` | `1024` | Maximum generated tokens, including reasoning. |
+
+For example, save this as `examples.json` and pass `--few-shot examples.json`.
+
+```json
+[{"role":"user","content":"What is three times four? Write your answer in boxed format."},
+ {"role":"assistant","content":"Three groups of four give 4 + 4 + 4 = 12. \\boxed{12}"}]
+```
+
+## Building an experiment
+
+Use `load_benchmark` for pinned question IDs and gold answers. For cross-family runs, `chat.complete` uses Tinker's native renderer and returns the visible answer, token counts and stop reason. Grade that answer with `grade_visible`. The CLI supports sampling groups directly with `--samples-per-question 4 --pass-k 1 2 4`; `metrics.pass_at_k` computes the same question-weighted estimate in Python.
+
+```python
+async with httpx.AsyncClient() as client:
+    result = await complete(client, model, messages(row["question"]), seed=0)
+    answer, correct = grade_visible(result["visible"], row["gold_answer"])
+```

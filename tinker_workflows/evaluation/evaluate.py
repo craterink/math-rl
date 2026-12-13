@@ -2,14 +2,16 @@
 import argparse
 import asyncio
 import json
+import math
 import os
 from pathlib import Path
+from tinker_workflows.evaluation.metrics import pass_at_k
 
 import tinker
 from transformers import AutoTokenizer
 
 from tinker_workflows.evaluation.benchmarks import BENCHMARKS, load_benchmark
-from tinker_workflows.evaluation.protocol import FEWSHOT, MODEL, SUFFIX, grade_completion, load_dataset
+from tinker_workflows.evaluation.protocol import load_few_shot, MODEL, SUFFIX, grade_completion, load_dataset
 
 ROOT = Path(__file__).resolve().parent
 MODELS = (MODEL, "Qwen/Qwen3.5-9B", "Qwen/Qwen3.6-35B-A3B")
@@ -37,29 +39,44 @@ async def main(args):
         stop = [tokenizer.convert_tokens_to_ids("<|im_end|>")]
 
         async def evaluate(row):
-            messages = FEWSHOT + [{"role": "user", "content": row["question"] + SUFFIX}]
+            messages = args.examples + [{"role": "user", "content": row["question"] + SUFFIX}]
             rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
             tokens = tokenizer.encode(rendered, add_special_tokens=False)
-            async with concurrency:
-                result = await sampler.sample(
-                    prompt=tinker.ModelInput.from_ints(tokens), num_samples=1,
-                    sampling_params=tinker.SamplingParams(
-                        max_tokens=args.max_tokens, temperature=1.0, stop=stop,
-                    ),
-                )
-            generated = result.sequences[0].tokens
-            decoded = tokenizer.decode(generated, skip_special_tokens=False)
-            answer, correct = grade_completion(decoded, row["gold_answer"])
-            return dict(**row, answer=answer, correct=correct, tokens=len(generated), response=decoded)
+            async def draw(index):
+                seed = None if args.seed is None else args.seed + index
+                async with concurrency:
+                    result = await sampler.sample(
+                        prompt=tinker.ModelInput.from_ints(tokens), num_samples=1,
+                        sampling_params=tinker.SamplingParams(
+                            max_tokens=args.max_tokens, temperature=args.temperature, stop=stop,
+                            top_p=args.top_p, top_k=args.top_k, seed=seed,
+                        ),
+                    )
+                sequence = result.sequences[0]
+                decoded = tokenizer.decode(sequence.tokens, skip_special_tokens=False)
+                answer, correct = grade_completion(decoded, row["gold_answer"])
+                sample = dict(**row, answer=answer, correct=correct, tokens=len(sequence.tokens), response=decoded)
+                if args.samples_per_question > 1:
+                    sample["sample_index"] = index
+                return sample
 
-        results = await asyncio.gather(*(evaluate(row) for row in rows))
+            samples = await asyncio.gather(*(draw(i) for i in range(args.samples_per_question)))
+            return samples
 
+        groups = await asyncio.gather(*(evaluate(row) for row in rows))
+
+    results = [sample for group in groups for sample in group]
     args.output.write_text(
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in results)
     )
     for row in results:
         print(row["eval_index"], row["answer"], row["gold_answer"], row["correct"], row["tokens"])
-    print(f"Passed {sum(row['correct'] for row in results)}/{len(results)}")
+    if groups:
+        n = args.samples_per_question
+        correct_counts = [sum(sample["correct"] for sample in group) for group in groups]
+        for k in sorted(set(args.pass_k)):
+            score = pass_at_k(correct_counts, n, k)
+            print(f"pass@{k}: {score:.2%} ({len(groups)} questions, {n} samples per question)")
 
 
 if __name__ == "__main__":
@@ -74,7 +91,24 @@ if __name__ == "__main__":
     parser.add_argument("--limit", type=int, default=0, help="First N examples; 0 uses the full split")
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
+    parser.add_argument("--few-shot", default="default", metavar="default|off|FILE")
+    parser.add_argument("--temperature", type=float, default=1.0)
+    parser.add_argument("--top-p", type=float, default=1.0)
+    parser.add_argument("--top-k", type=int, default=-1)
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--samples-per-question", type=int, default=1)
+    parser.add_argument("--pass-k", nargs="+", type=int, default=[1], metavar="K")
     args = parser.parse_args()
+    if any(k < 1 or k > args.samples_per_question for k in args.pass_k):
+        parser.error("Each pass@k needs 1 <= k <= samples-per-question.")
+    if not math.isfinite(args.temperature) or args.temperature < 0 or not 0 < args.top_p <= 1:
+        parser.error("Use a finite nonnegative temperature and 0 < top-p <= 1.")
+    if args.top_k != -1 and args.top_k < 1:
+        parser.error("Use a positive top-k or -1 for unlimited.")
+    try:
+        args.examples = load_few_shot(args.few_shot, Path.cwd())
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
     if args.split and not args.benchmark:
         parser.error("--split requires --benchmark")
     if args.limit < 0 or args.max_tokens < 1:

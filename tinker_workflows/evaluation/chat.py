@@ -28,9 +28,15 @@ def reasoning_length(choice):
     return bisect.bisect_left(ends, start + len(reasoning)) - bisect.bisect_right(ends, start) + 1
 
 
-async def complete(client, model, prompt, *, budget=4096, temperature=1, seed=0, measure=True, reasoning_effort=None, inspect_choice=None):
-    payload = dict(model=model, messages=prompt, max_tokens=budget, seed=seed,
+async def complete(client, model, prompt, *, budget=4096, temperature=1, seed=0, measure=True, reasoning_effort=None, inspect_choice=None, top_p=1.0, top_k=-1):
+    payload = dict(model=model, messages=prompt, max_tokens=budget,
                    temperature=temperature, logprobs=measure)
+    if seed is not None:
+        payload["seed"] = seed
+    if top_p != 1.0:
+        payload["top_p"] = top_p
+    if top_k != -1:
+        payload["top_k"] = top_k
     if reasoning_effort is not None:
         payload["reasoning_effort"] = reasoning_effort
     for attempt in range(5):

@@ -1,20 +1,24 @@
-"""Evaluate a Tinker-hosted Qwen model or sampler checkpoint on a math dataset."""
+"""Evaluate a Tinker-hosted chat model or sampler checkpoint on a math dataset."""
 import argparse
 import asyncio
 import json
 import math
 import os
 from pathlib import Path
-from tinker_workflows.evaluation.metrics import pass_at_k
 
-import tinker
-from transformers import AutoTokenizer
+import httpx
 
 from tinker_workflows.evaluation.benchmarks import BENCHMARKS, load_benchmark
-from tinker_workflows.evaluation.protocol import load_few_shot, MODEL, SUFFIX, grade_completion, grade_visible, load_dataset
+from tinker_workflows.evaluation.protocol import load_few_shot, SUFFIX, grade_visible, load_dataset
+from tinker_workflows.evaluation.metrics import pass_at_k
+from tinker_workflows.evaluation.chat import complete
+
+
+def reasoning_text(choice):
+    return {"reasoning": choice["message"].get("reasoning_content") or ""}
+
 
 ROOT = Path(__file__).resolve().parent
-MODELS = (MODEL, "Qwen/Qwen3.5-9B", "Qwen/Qwen3.6-35B-A3B")
 
 
 async def main(args):
@@ -30,51 +34,25 @@ async def main(args):
     if args.limit:
         rows = rows[:args.limit]
     concurrency = asyncio.Semaphore(16)
-    with tinker.ServiceClient() as service:
-        if args.checkpoint:
-            sampler = await service.create_sampling_client(model_path=args.checkpoint)
-        else:
-            sampler = await service.create_sampling_client(base_model=args.model)
-        tokenizer = AutoTokenizer.from_pretrained(args.model or MODEL)
-        stop = [tokenizer.convert_tokens_to_ids("<|im_end|>")]
-
+    effort = {"default": None, "on": True, "off": False}[args.thinking]
+    async with httpx.AsyncClient() as client:
         async def evaluate(row):
-            messages = args.examples + [{"role": "user", "content": row["question"] + SUFFIX}]
-            options = {} if args.thinking == "default" else {"enable_thinking": args.thinking == "on"}
-            rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, **options)
-            if args.thinking != "default":
-                # Unsupported template kwargs can be silently ignored by Transformers.
-                prefix = rendered.rstrip()
-                expected = "<think>" if args.thinking == "on" else "</think>"
-                if not prefix.endswith(expected):
-                    raise ValueError(f"Chat template did not render the requested mode {args.thinking!r}")
-            tokens = tokenizer.encode(rendered, add_special_tokens=False)
+            prompt = args.examples + [{"role": "user", "content": row["question"] + SUFFIX}]
+
             async def draw(index):
                 seed = None if args.seed is None else args.seed + index
                 async with concurrency:
-                    result = await sampler.sample(
-                        prompt=tinker.ModelInput.from_ints(tokens), num_samples=1,
-                        sampling_params=tinker.SamplingParams(
-                            max_tokens=args.max_tokens, temperature=args.temperature, stop=stop,
-                            top_p=args.top_p, top_k=args.top_k, seed=seed,
-                        ),
-                    )
-                sequence = result.sequences[0]
-                decoded = tokenizer.decode(sequence.tokens, skip_special_tokens=False)
-                if args.thinking == "off":
-                    # The prompt already contains the closed thinking block.
-                    _, separator, tail = decoded.partition("</think>")
-                    answer, correct = grade_visible(tail if separator else decoded, row["gold_answer"])
-                else:
-                    answer, correct = grade_completion(decoded, row["gold_answer"])
-                sample = dict(**row, answer=answer, correct=correct, tokens=len(sequence.tokens), response=decoded)
-                sample["thinking_mode"] = args.thinking
+                    result = await complete(client, args.checkpoint or args.model, prompt, budget=args.max_tokens,
+                                            seed=seed, temperature=args.temperature, top_p=args.top_p, top_k=args.top_k,
+                                            measure=False, reasoning_effort=effort, inspect_choice=reasoning_text)
+                visible = result.pop("visible")
+                answer, correct = grade_visible(visible, row["gold_answer"])
+                sample = dict(**row, **result, response=visible, answer=answer, correct=correct, thinking_mode=args.thinking)
                 if args.samples_per_question > 1:
                     sample["sample_index"] = index
                 return sample
 
-            samples = await asyncio.gather(*(draw(i) for i in range(args.samples_per_question)))
-            return samples
+            return await asyncio.gather(*(draw(i) for i in range(args.samples_per_question)))
 
         groups = await asyncio.gather(*(evaluate(row) for row in rows))
 
@@ -99,13 +77,13 @@ if __name__ == "__main__":
     data.add_argument("--benchmark", choices=BENCHMARKS)
     parser.add_argument("--split", help="Override the published split for a named benchmark")
     model = parser.add_mutually_exclusive_group(required=True)
-    model.add_argument("--model", choices=MODELS, help="Tinker-hosted chat model ID")
-    model.add_argument("--checkpoint", help="Saved Qwen3.5-4B Tinker sampler URI")
+    model.add_argument("--model", help="Tinker-hosted chat model ID")
+    model.add_argument("--checkpoint", help="Saved Tinker sampler URI")
     parser.add_argument("--limit", type=int, default=0, help="First N examples; 0 uses the full split")
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
     parser.add_argument("--thinking", choices=("default", "on", "off"), default="default",
-                        help="Select the Qwen hybrid template mode for base models or sampler checkpoints")
+                        help="Request a reasoning mode on models that support it")
     parser.add_argument("--few-shot", default="default", metavar="default|off|FILE")
     parser.add_argument("--temperature", type=float, default=1.0)
     parser.add_argument("--top-p", type=float, default=1.0)

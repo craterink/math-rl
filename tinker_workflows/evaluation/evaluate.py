@@ -11,7 +11,7 @@ import tinker
 from transformers import AutoTokenizer
 
 from tinker_workflows.evaluation.benchmarks import BENCHMARKS, load_benchmark
-from tinker_workflows.evaluation.protocol import load_few_shot, MODEL, SUFFIX, grade_completion, load_dataset
+from tinker_workflows.evaluation.protocol import load_few_shot, MODEL, SUFFIX, grade_completion, grade_visible, load_dataset
 
 ROOT = Path(__file__).resolve().parent
 MODELS = (MODEL, "Qwen/Qwen3.5-9B", "Qwen/Qwen3.6-35B-A3B")
@@ -40,7 +40,14 @@ async def main(args):
 
         async def evaluate(row):
             messages = args.examples + [{"role": "user", "content": row["question"] + SUFFIX}]
-            rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            options = {} if args.thinking == "default" else {"enable_thinking": args.thinking == "on"}
+            rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, **options)
+            if args.thinking != "default":
+                # Unsupported template kwargs can be silently ignored by Transformers.
+                prefix = rendered.rstrip()
+                expected = "<think>" if args.thinking == "on" else "</think>"
+                if not prefix.endswith(expected):
+                    raise ValueError(f"Chat template did not render the requested mode {args.thinking!r}")
             tokens = tokenizer.encode(rendered, add_special_tokens=False)
             async def draw(index):
                 seed = None if args.seed is None else args.seed + index
@@ -54,8 +61,14 @@ async def main(args):
                     )
                 sequence = result.sequences[0]
                 decoded = tokenizer.decode(sequence.tokens, skip_special_tokens=False)
-                answer, correct = grade_completion(decoded, row["gold_answer"])
+                if args.thinking == "off":
+                    # The prompt already contains the closed thinking block.
+                    _, separator, tail = decoded.partition("</think>")
+                    answer, correct = grade_visible(tail if separator else decoded, row["gold_answer"])
+                else:
+                    answer, correct = grade_completion(decoded, row["gold_answer"])
                 sample = dict(**row, answer=answer, correct=correct, tokens=len(sequence.tokens), response=decoded)
+                sample["thinking_mode"] = args.thinking
                 if args.samples_per_question > 1:
                     sample["sample_index"] = index
                 return sample
@@ -91,6 +104,8 @@ if __name__ == "__main__":
     parser.add_argument("--limit", type=int, default=0, help="First N examples; 0 uses the full split")
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
+    parser.add_argument("--thinking", choices=("default", "on", "off"), default="default",
+                        help="Select the Qwen hybrid template mode for base models or sampler checkpoints")
     parser.add_argument("--few-shot", default="default", metavar="default|off|FILE")
     parser.add_argument("--temperature", type=float, default=1.0)
     parser.add_argument("--top-p", type=float, default=1.0)

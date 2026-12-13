@@ -28,9 +28,11 @@ def reasoning_length(choice):
     return bisect.bisect_left(ends, start + len(reasoning)) - bisect.bisect_right(ends, start) + 1
 
 
-async def complete(client, model, prompt, *, budget=4096, temperature=1, seed=0, measure=True):
+async def complete(client, model, prompt, *, budget=4096, temperature=1, seed=0, measure=True, reasoning_effort=None, inspect_choice=None):
     payload = dict(model=model, messages=prompt, max_tokens=budget, seed=seed,
                    temperature=temperature, logprobs=measure)
+    if reasoning_effort is not None:
+        payload["reasoning_effort"] = reasoning_effort
     for attempt in range(5):
         response = await client.post(URL, headers={"Authorization": "Bearer " + os.environ["TINKER_API_KEY"]},
                                      json=payload, timeout=240)
@@ -40,7 +42,8 @@ async def complete(client, model, prompt, *, budget=4096, temperature=1, seed=0,
         await asyncio.sleep(2 ** attempt)
     data = response.json()
     choice = data["choices"][0]
-    return dict(visible=choice["message"].get("content") or "",
+    extra = inspect_choice(choice) if inspect_choice else {}
+    return dict(**extra, visible=choice["message"].get("content") or "",
                 reasoning_tokens=reasoning_length(choice) if measure else None,
                 prompt_tokens=data["usage"]["prompt_tokens"], tokens=data["usage"]["completion_tokens"],
                 finish=choice["finish_reason"])

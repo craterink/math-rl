@@ -51,6 +51,10 @@ For example, save this as `examples.json` and pass `--few-shot examples.json`.
  {"role":"assistant","content":"Three groups of four give 4 + 4 + 4 = 12. \\boxed{12}"}]
 ```
 
+## Hybrid thinking mode
+
+Pass `--thinking on` or `--thinking off` to the evaluation CLI for the supported Qwen hybrid models or a Qwen3.5-4B sampler checkpoint. The default uses the tokenizer's native setting. The runner checks the rendered generation prefix before sampling, grades the visible answer in either mode, and records `thinking_mode` on each output row. The setting and `--few-shot` are independent. Disabling the reasoning channel still permits a visible worked solution.
+
 ## Building an experiment
 
 Use `load_benchmark` for pinned question IDs and gold answers. For cross-family runs, `chat.complete` uses Tinker's native renderer and returns the visible answer, token counts and stop reason. Grade that answer with `grade_visible`. The CLI supports sampling groups directly with `--samples-per-question 4 --pass-k 1 2 4`; `metrics.pass_at_k` computes the same question-weighted estimate in Python.

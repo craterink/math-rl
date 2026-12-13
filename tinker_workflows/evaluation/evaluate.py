@@ -1,12 +1,11 @@
-"""Evaluate a Tinker-hosted chat model or sampler checkpoint on a math dataset."""
+"""Evaluate a Tinker model, checkpoint, or OpenRouter chat model on a math dataset."""
 import argparse
 import asyncio
 import json
 import math
 import os
-from pathlib import Path
-
 import httpx
+from pathlib import Path
 
 from tinker_workflows.evaluation.benchmarks import BENCHMARKS, load_benchmark
 from tinker_workflows.evaluation.protocol import load_few_shot, SUFFIX, grade_visible, load_dataset
@@ -22,7 +21,7 @@ ROOT = Path(__file__).resolve().parent
 
 
 async def main(args):
-    if not os.environ.get("TINKER_API_KEY"):
+    if args.backend == "tinker" and not os.environ.get("TINKER_API_KEY"):
         config = ROOT / ".env"
         line = config.read_text().strip() if config.is_file() else ""
         key, separator, value = line.partition("=")
@@ -42,6 +41,9 @@ async def main(args):
             async def draw(index):
                 seed = None if args.seed is None else args.seed + index
                 async with concurrency:
+                    if args.backend == "openrouter":
+                        from .openrouter import complete as provider_complete
+                        return await provider_complete(client, args, row, prompt, seed, index)
                     result = await complete(client, args.checkpoint or args.model, prompt, budget=args.max_tokens,
                                             seed=seed, temperature=args.temperature, top_p=args.top_p, top_k=args.top_k,
                                             measure=False, reasoning_effort=effort, inspect_choice=reasoning_text)
@@ -70,33 +72,44 @@ async def main(args):
             print(f"pass@{k}: {score:.2%} ({len(groups)} questions, {n} samples per question)")
 
 
-if __name__ == "__main__":
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     data = parser.add_mutually_exclusive_group(required=True)
     data.add_argument("--dataset", type=Path, help="Input JSONL file")
     data.add_argument("--benchmark", choices=BENCHMARKS)
     parser.add_argument("--split", help="Override the published split for a named benchmark")
+    parser.add_argument("--backend", choices=("tinker", "openrouter"), default="tinker")
     model = parser.add_mutually_exclusive_group(required=True)
-    model.add_argument("--model", help="Tinker-hosted chat model ID")
+    model.add_argument("--model", help="Tinker-hosted model ID or OpenRouter model slug")
     model.add_argument("--checkpoint", help="Saved Tinker sampler URI")
     parser.add_argument("--limit", type=int, default=0, help="First N examples; 0 uses the full split")
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
     parser.add_argument("--thinking", choices=("default", "on", "off"), default="default",
-                        help="Request a reasoning mode on models that support it")
+                        help="Request a thinking mode where supported")
     parser.add_argument("--few-shot", default="default", metavar="default|off|FILE")
-    parser.add_argument("--temperature", type=float, default=1.0)
-    parser.add_argument("--top-p", type=float, default=1.0)
-    parser.add_argument("--top-k", type=int, default=-1)
+    parser.add_argument("--temperature", type=float)
+    parser.add_argument("--top-p", type=float)
+    parser.add_argument("--top-k", type=int)
     parser.add_argument("--seed", type=int)
     parser.add_argument("--samples-per-question", type=int, default=1)
     parser.add_argument("--pass-k", nargs="+", type=int, default=[1], metavar="K")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.backend == "openrouter":
+        if args.checkpoint:
+            parser.error("--checkpoint requires --backend tinker")
+        if args.top_k is not None and args.top_k < 1:
+            parser.error("OpenRouter --top-k must be positive, or omit it for provider defaults.")
+    else:
+        args.temperature = 1.0 if args.temperature is None else args.temperature
+        args.top_p = 1.0 if args.top_p is None else args.top_p
+        args.top_k = -1 if args.top_k is None else args.top_k
     if any(k < 1 or k > args.samples_per_question for k in args.pass_k):
         parser.error("Each pass@k needs 1 <= k <= samples-per-question.")
-    if not math.isfinite(args.temperature) or args.temperature < 0 or not 0 < args.top_p <= 1:
+    if ((args.temperature is not None and (not math.isfinite(args.temperature) or args.temperature < 0))
+            or (args.top_p is not None and not 0 < args.top_p <= 1)):
         parser.error("Use a finite nonnegative temperature and 0 < top-p <= 1.")
-    if args.top_k != -1 and args.top_k < 1:
+    if args.top_k is not None and args.top_k != -1 and args.top_k < 1:
         parser.error("Use a positive top-k or -1 for unlimited.")
     try:
         args.examples = load_few_shot(args.few_shot, Path.cwd())
@@ -106,4 +119,8 @@ if __name__ == "__main__":
         parser.error("--split requires --benchmark")
     if args.limit < 0 or args.max_tokens < 1:
         parser.error("--limit must be nonnegative and --max-tokens must be positive")
-    asyncio.run(main(args))
+    return args
+
+
+if __name__ == "__main__":
+    asyncio.run(main(parse_args()))

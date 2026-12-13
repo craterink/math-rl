@@ -75,3 +75,11 @@ These are two observed examples of formatting rumination. The count of capped at
 On Janet’s egg problem, a successful temperature-0.5 trajectory reached “The” at the end of a formatting checklist. Its next token was ` final` (6.9% by the returned logprob); the top alternative was ` user` (84.3%). We fixed the first 309 generated tokens, forced one of those two continuations, then sampled the rest with matched seeds and the original 1,024-token total cap.
 
 Of four candidate forks tested on successful trajectories, this looked most promising: **23/24** solves after “The final” versus **18/24** after “The user.” On **64 fresh seed pairs** it was **43/64 versus 45/64**. The rare token rescued 12 seeds but lost 14 others. A one-token change could flip an individual completion; the apparent average advantage did not replicate on this prefix.
+
+## Where does a successful trajectory become less predictable?
+
+![Qwen3.5-4B rolling surprisal across six successful GSM8K completions](surprisal.svg)
+
+We replayed two GSM8K items that succeeded at all three temperatures, holding the seed fixed within each item. Each strip shows the mean of −log₂(p) over 24 consecutive sampled tokens, using Tinker’s returned log probabilities. Teal marks the end of reasoning. White space beyond each strip reflects different completion lengths.
+
+On the sprint problem at temperature 1.25, the darkest window contains the garbled phrase “Rest surices”; the model still delivered the correct final answer, 540. A pale window contains routine multiplication. These contrasts locate predictable execution and candidate exploration. Surprisal alone cannot distinguish a useful alternative strategy from a wording glitch.

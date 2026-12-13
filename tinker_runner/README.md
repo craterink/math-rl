@@ -10,7 +10,7 @@ From the repository root, install with `uv pip install -r tinker_runner/requirem
 | `math500` | [MATH-500](https://huggingface.co/datasets/HuggingFaceH4/MATH-500), competition math across five difficulty levels | `test`, 500 |
 | `aime2025` | [AIME 2025](https://huggingface.co/datasets/MathArena/aime_2025), AIME I and II contest problems | Published `train` split, 30 |
 
-The loader pins the source revisions. To use a subset or an edited dataset, pass `--dataset /path/to/questions.jsonl` in place of `--benchmark`. Each row needs a unique integer `eval_index`, a string `question`, and a string `gold_answer`.
+The loader pins the source revisions and defaults to the splits above. Use `--split train` with `--benchmark gsm8k` to select the official training split. To use a subset or an edited dataset, pass `--dataset /path/to/questions.jsonl` in place of `--benchmark`. Each row needs a unique integer `eval_index`, a string `question`, and a string `gold_answer`.
 
 ## Example outputs
 

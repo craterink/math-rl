@@ -24,7 +24,7 @@ async def main(args):
             raise SystemExit("Set TINKER_API_KEY in the local .env file.")
         os.environ[key] = value
 
-    rows = load_benchmark(args.benchmark) if args.benchmark else load_dataset(args.dataset)
+    rows = load_benchmark(args.benchmark, split=args.split) if args.benchmark else load_dataset(args.dataset)
     if args.limit:
         rows = rows[:args.limit]
     concurrency = asyncio.Semaphore(16)
@@ -67,6 +67,7 @@ if __name__ == "__main__":
     data = parser.add_mutually_exclusive_group(required=True)
     data.add_argument("--dataset", type=Path, help="Input JSONL file")
     data.add_argument("--benchmark", choices=BENCHMARKS)
+    parser.add_argument("--split", help="Override the published split for a named benchmark")
     model = parser.add_mutually_exclusive_group(required=True)
     model.add_argument("--model", choices=MODELS, help="Tinker-hosted chat model ID")
     model.add_argument("--checkpoint", help="Saved Qwen3.5-4B Tinker sampler URI")
@@ -74,6 +75,8 @@ if __name__ == "__main__":
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
     args = parser.parse_args()
+    if args.split and not args.benchmark:
+        parser.error("--split requires --benchmark")
     if args.limit < 0 or args.max_tokens < 1:
         parser.error("--limit must be nonnegative and --max-tokens must be positive")
     asyncio.run(main(args))

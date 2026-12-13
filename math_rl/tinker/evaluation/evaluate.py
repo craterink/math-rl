@@ -8,8 +8,8 @@ from pathlib import Path
 import tinker
 from transformers import AutoTokenizer
 
-from tinker_runner.benchmarks import BENCHMARKS, load_benchmark
-from tinker_runner.protocol import FEWSHOT, MODEL, SUFFIX, grade_completion, load_dataset
+from math_rl.tinker.evaluation.benchmarks import BENCHMARKS, load_benchmark
+from math_rl.tinker.evaluation.protocol import FEWSHOT, MODEL, SUFFIX, grade_completion, load_dataset
 
 ROOT = Path(__file__).resolve().parent
 MODELS = (MODEL, "Qwen/Qwen3.5-9B", "Qwen/Qwen3.6-35B-A3B")

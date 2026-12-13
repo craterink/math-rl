@@ -2,7 +2,7 @@
 
 Run boxed-answer math evaluations with a Tinker-hosted Qwen chat model or a saved Qwen3.5-4B sampler checkpoint. The runner samples once per question at temperature 1.0, grades the last visible box with Math Verify, and saves completions and grades to JSONL.
 
-From the repository root, install with `uv pip install -r math_rl/tinker/evaluation/requirements.txt`. Set `TINKER_API_KEY` in your environment or in `math_rl/tinker/evaluation/.env`.
+From the repository root, install with `uv pip install -r tinker_workflows/evaluation/requirements.txt`. Set `TINKER_API_KEY` in your environment or in `tinker_workflows/evaluation/.env`.
 
 | Benchmark flag | Dataset | Split and size |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Each cell shows one sampled final answer and its generated token count. Each mod
 General command used for the table. Set `MODEL` to a model ID above and `BENCHMARK` to a benchmark flag.
 
 ```sh
-python -m math_rl.tinker.evaluation.evaluate --model "$MODEL" --benchmark "$BENCHMARK" \
+python -m tinker_workflows.evaluation.evaluate --model "$MODEL" --benchmark "$BENCHMARK" \
   --limit 1 --max-tokens 4096 --output /path/to/rollouts.jsonl
 ```
 

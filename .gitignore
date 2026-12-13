@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+.hf-cache/
+adapters/
+adapter-download/
+modal-*-cap-*/
+modal-*-prompt-sparsity-*/
+modal-*.jsonl
+tinker-*-rollouts.jsonl
+step25-*-rollouts.jsonl
+*.safetensors
+*.npz

@@ -69,3 +69,9 @@ Actually, looking at the first prompt, it was a count. This is a monetary sum. I
 ```
 
 These are two observed examples of formatting rumination. The count of capped attempts alone cannot tell us how common this behavior is.
+
+## Can one rare token rescue a trajectory?
+
+On Janet’s egg problem, a successful temperature-0.5 trajectory reached “The” at the end of a formatting checklist. Its next token was ` final` (6.9% by the returned logprob); the top alternative was ` user` (84.3%). We fixed the first 309 generated tokens, forced one of those two continuations, then sampled the rest with matched seeds and the original 1,024-token total cap.
+
+Of four candidate forks tested on successful trajectories, this looked most promising: **23/24** solves after “The final” versus **18/24** after “The user.” On **64 fresh seed pairs** it was **43/64 versus 45/64**. The rare token rescued 12 seeds but lost 14 others. A one-token change could flip an individual completion; the apparent average advantage did not replicate on this prefix.

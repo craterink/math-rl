@@ -98,7 +98,7 @@ This is admittedly a fairly loose explanation of the connection between model in
 ## Future directions
 
 - **For more challenging or creative problems, do we see another phase region appear in the success vs. temperature curve?** Higher temperatures might encourage a medium-probability jump that finds a clever solution. By extension, we might find evidence that the greedy token-efficiency result doesn’t hold up in more challenging tasks.
-- ** Can we create a pleasant toy dataset for measuring mode collapse in trajectories, e.g. using graph traversal?**Can we construct problems that have N phase transitions in the temperature sampling, or demonstrate “strata” of reasoning or intelligence?
-- ** Can we use the Free Energy framing of sampling to construct rigorous measurements of task difficulty, using divergence temperature as the measured signature?**Can we use something similar to measure the compression level or intelligence of a specific model?
+- **Can we create a pleasant toy dataset for measuring mode collapse in trajectories, e.g. using graph traversal?** Can we construct problems that have N phase transitions in the temperature sampling, or demonstrate “strata” of reasoning or intelligence?
+- **Can we use the Free Energy framing of sampling to construct rigorous measurements of task difficulty, using divergence temperature as the measured signature?** Can we use something similar to measure the compression level or intelligence of a specific model?
 - **What happens when we RL post-train at a higher temperature, say T=1.25 instead of T=1?** Does it stay more stable when we decode around that temperature? Does it learn faster? I need to think more about this, it’s a tricky setup to gain a foothold and form a confident hypothesis.
 - **How do longer noisy contexts, or more few-shot examples, or different prompting strategies impact high-temperature robustness?**

@@ -18,12 +18,13 @@ def main():
     fig, ax = plt.subplots(figsize=(7.2, 4.2), layout="constrained")
     for temp, color, marker in [
         ("0", "#173b80", "o"), ("0.1", "#3378bd", "v"), ("0.5", "#589ab4", "s"),
-        ("0.7", "#b47744", "P"), ("1", "#c74728", "^"), ("2", "#960c27", "D"),
+        ("0.7", "#b47744", "P"), ("1", "#c74728", "^"),
     ]:
         counts = question_counts(args.directory / f"{temp}.jsonl")
         scores = [pass_at_k(counts, 4, k) for k in range(1, 5)]
         ax.plot(range(1, 5), scores, color=color, marker=marker, linewidth=2,
-                markersize=7, label=temp)
+                markersize=7, linestyle=":" if temp == "0" else "-",
+                label="greedy (T=0)" if temp == "0" else temp)
     ax.set_title("Qwen3.5-4B on GSM8K", loc="left", fontweight="bold")
     ax.set(xlabel="Attempts per question (k)", ylabel="Pass@k",
            xticks=[1, 2, 3, 4], xlim=(0.9, 4.1))

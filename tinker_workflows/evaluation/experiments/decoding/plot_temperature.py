@@ -10,7 +10,7 @@ from matplotlib.ticker import PercentFormatter
 ROOT = Path(__file__).resolve().parent
 
 
-def question_counts(path):
+def question_counts(path, attempts_per_question=4):
     groups = defaultdict(dict)
     for line in path.read_text().splitlines():
         row = json.loads(line)
@@ -19,8 +19,8 @@ def question_counts(path):
         if index in attempts or type(row["correct"]) is not bool:
             raise ValueError(f"Invalid sample in {path}")
         attempts[index] = row["correct"]
-    if set(groups) != set(range(32)) or any(set(a) != set(range(4)) for a in groups.values()):
-        raise ValueError(f"Expected four attempts for each of the first 32 test items in {path}")
+    if set(groups) != set(range(32)) or any(set(a) != set(range(attempts_per_question)) for a in groups.values()):
+        raise ValueError(f"Expected {attempts_per_question} attempts for each of the first 32 test items in {path}")
     return [sum(attempts.values()) for attempts in groups.values()]
 
 

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import httpx
 
-from tinker_workflows.evaluation.benchmarks import BENCHMARKS, load_benchmark
+from tinker_workflows.evaluation.benchmarks import BENCHMARKS, MATHMIST_LANGUAGES, load_benchmark
 from tinker_workflows.evaluation.protocol import load_few_shot, SUFFIX, grade_visible, load_dataset
 from tinker_workflows.evaluation.metrics import pass_at_k
 from tinker_workflows.evaluation.chat import complete
@@ -30,7 +30,7 @@ async def main(args):
             raise SystemExit("Set TINKER_API_KEY in the local .env file.")
         os.environ[key] = value
 
-    rows = load_benchmark(args.benchmark, split=args.split) if args.benchmark else load_dataset(args.dataset)
+    rows = load_benchmark(args.benchmark, split=args.split, language=args.language) if args.benchmark else load_dataset(args.dataset)
     if args.limit:
         rows = rows[:args.limit]
     concurrency = asyncio.Semaphore(16)
@@ -75,6 +75,7 @@ if __name__ == "__main__":
     data = parser.add_mutually_exclusive_group(required=True)
     data.add_argument("--dataset", type=Path, help="Input JSONL file")
     data.add_argument("--benchmark", choices=BENCHMARKS)
+    parser.add_argument("--language", choices=MATHMIST_LANGUAGES, help="MathMist question language (default: english)")
     parser.add_argument("--split", help="Override the published split for a named benchmark")
     model = parser.add_mutually_exclusive_group(required=True)
     model.add_argument("--model", help="Tinker-hosted chat model ID")
@@ -102,6 +103,8 @@ if __name__ == "__main__":
         args.examples = load_few_shot(args.few_shot, Path.cwd())
     except (ValueError, OSError) as error:
         parser.error(str(error))
+    if args.language and args.benchmark != "mathmist":
+        parser.error("--language requires --benchmark mathmist")
     if args.split and not args.benchmark:
         parser.error("--split requires --benchmark")
     if args.limit < 0 or args.max_tokens < 1:

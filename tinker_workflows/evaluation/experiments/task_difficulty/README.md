@@ -32,3 +32,7 @@ Each question was attempted once by each of eight models (four Qwen, two Inkling
 Ten of twelve questions had observable medians, ranging from 597 to 1,012.5 tokens. No model solved question 1048, while four solved question 1139. Those two outcomes illustrate why an unresolved median alone cannot order the hardest problems.
 
 To reproduce, run the adjacent `panel.py` with the local measurements in `panel-results.jsonl` and an output image path. Does the ordering survive leaving out an entire model family? Does a problem with a high first-attempt cost become easy under several short retries at the same total budget?
+
+### Reasoning dynamics
+
+[Six-stage trajectories on 100 MATH-500 problems](reasoning_dynamics/README.md)

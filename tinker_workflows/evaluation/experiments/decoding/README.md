@@ -6,15 +6,17 @@ On the same 32 GSM8K questions, every attempt had a 1,024-token limit. Greedy re
 
 ## Where does performance drop?
 
-![GSM8K pass@4 for Qwen3.5-4B, Qwen3.5-9B and Qwen3.6-35B-A3B](temperature.svg)
+![GSM8K pass@4 for three Qwen models and GPT-OSS-20B](temperature.svg)
 
-Each point counts questions solved at least once in four attempts. All models used the first 32 GSM8K test items, the same worked example, seeds 0–3 and the same per-attempt cap. We measured 4B at 24 temperatures and each larger model at eight. Lines connect measured points. An unparseable model response counts as a miss.
+Each point counts questions solved at least once in four attempts. All models used the first 32 GSM8K test items, the same worked example, seeds 0–3 and the same per-attempt cap. We measured Qwen3.5-4B at 24 temperatures, the larger Qwen models at eight and GPT-OSS-20B at six. Each model used its default chat renderer. Solid blue curves show Qwen, with a distinct marker for each size. Dashed orange shows GPT-OSS-20B. It solved 32/32 through temperature 1.25, then 22/32 at 1.5 and 0/32 at 2. Lines connect measured points. An unparseable model response counts as a miss.
 
 At temperature 1, 4B solved 12/32, 9B solved 18/32 and 35B-A3B solved 11/32. At temperature 2 the same models solved 0, 0 and 0 respectively. The 35B-A3B checkpoint uses a mixture of experts with 3B active parameters; the curves compare released checkpoints under a short output cap.
 
 ## One long attempt or four short ones?
 
-On GSM8K at temperature 0.5, we gave 4B the same 4,096-token allowance per question. **One long attempt solved 22/32**, including all 14 solved by four short attempts. It also used 39% fewer generated tokens (73,528 versus 121,364). The short strategy spent much of its budget restarting: 91 of 128 attempts hit their 1,024-token cap.
+![Questions solved and actual tokens used under three equal-budget allocations](budget.svg)
+
+On GSM8K at temperature 0.5, we gave 4B the same 4,096-token allowance per question. **One long attempt solved 22/32**, including all 14 solved by four short attempts. It also used 39% fewer generated tokens (73,528 versus 121,364). Two 2,048-token attempts solved 20/32 and used 95,692 tokens. The short strategy spent much of its budget restarting: 91 of 128 attempts hit their 1,024-token cap.
 
 ## What divergence looks like
 

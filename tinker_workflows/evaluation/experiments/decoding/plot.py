@@ -17,8 +17,8 @@ def main():
     args = parser.parse_args()
     fig, ax = plt.subplots(figsize=(7.2, 4.2), layout="constrained")
     for temp, color, marker in [
-        ("0", "#555561", "o"), ("0.5", "#00766e", "s"),
-        ("1", "#265eb2", "^"), ("2", "#b74c10", "D"),
+        ("0", "#173b80", "o"), ("0.1", "#3378bd", "v"), ("0.5", "#589ab4", "s"),
+        ("0.7", "#b47744", "P"), ("1", "#c74728", "^"), ("2", "#960c27", "D"),
     ]:
         counts = question_counts(args.directory / f"{temp}.jsonl")
         scores = [pass_at_k(counts, 4, k) for k in range(1, 5)]

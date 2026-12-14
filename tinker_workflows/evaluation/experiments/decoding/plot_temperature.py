@@ -31,15 +31,16 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "temperature.svg")
     args = parser.parse_args()
     fig, ax = plt.subplots(figsize=(8, 4.8), layout="constrained")
-    markers = ["o", "s", "^"]
-    colors = ["#08786a", "#bd571f", "#5456a5"]
+    markers = ["o", "s", "^", "D"]
+    qwen_colors = ["#23447b", "#3975a6", "#528da0"]
     for index, (label, directory) in enumerate(args.series):
         files = sorted(Path(directory).glob("*.jsonl"), key=lambda p: float(p.stem))
         if not files:
             raise ValueError(f"No measurements in {directory}")
         rates = [sum(c > 0 for c in question_counts(p)) / 32 for p in files]
         ax.plot([float(p.stem) for p in files], rates, marker=markers[index % len(markers)],
-                markersize=5, color=colors[index % len(colors)], linewidth=1.7, label=label)
+                markersize=5, color=qwen_colors[index % 3] if label.startswith("Qwen") else "#b44a16",
+                linestyle="-" if label.startswith("Qwen") else "--", linewidth=1.7, label=label)
     ax.set_title("GSM8K pass@4 by temperature\n" + " · ".join(label for label, _ in args.series),
                  loc="left", fontweight="bold", fontsize=13)
     ax.set(xlabel="Sampling temperature", ylabel="GSM8K pass@4",

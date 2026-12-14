@@ -4,3 +4,4 @@
 __pycache__/
 *.jsonl
 *.npz
+experiments/**/*.csv

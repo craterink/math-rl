@@ -2,6 +2,10 @@
 
 Temperature controls how often a decoder departs from its most likely next token. On math problems, does that exploration uncover solutions, and when does it disrupt a promising derivation? We compare two ways to scale inference: increasing the number of attempts and giving each attempt more room to finish.
 
+**Setup.** Every figure in this brief uses one worked example: spelling “strawberry,” counting its three r’s and boxing the answer. Each model then receives the math question and the same boxed-answer instruction. The runner uses `top_p=1.0` and `top_k=-1` as defaults and omits both fields from the serving request. The documented server defaults are top-p 1 and top-k 0, both unrestricted; temperature is the explicit sampling change. Thinking effort also uses the renderer default. Qwen generated reasoning in all 512 short attempts audited below. Each attempt is one generation, with its reasoning and visible answer sharing the cap. [Tinker sampling parameters](https://tinker-docs.thinkingmachines.ai/tinker/reference/openai/chat-completions/)
+
+All four are released, post-trained reasoning checkpoints. These experiments do not measure how much of any behavior came from safety training. [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) · [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) · [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) · [GPT-OSS-20B](https://huggingface.co/openai/gpt-oss-20b)
+
 ## Where does performance drop?
 
 ![GSM8K pass@4 for three Qwen models](temperature.svg)
@@ -10,7 +14,7 @@ With four 1,024-token attempts per question, the Qwen curves show a broad middle
 
 ![GPT-OSS-20B pass@1 and pass@4 on GSM8K and MATH level 3](gpt-difficulty.svg)
 
-GPT-OSS-20B sustains four-attempt coverage further into the high-temperature range. At T = 1.5 it still solves 22/32 on GSM8K and 23/32 on a seeded sample of MATH-500 level-3 questions. At T = 2 it solves none on either set. The families share a high-temperature decline, but its location and severity vary. These checkpoints differ in architecture, training and baseline accuracy, so the comparison leaves open whether greater capability itself extends the useful range.
+GPT-OSS-20B sustains four-attempt coverage further into the high-temperature range. At T = 1.5 it still solves 22/32 on GSM8K and 23/32 on a seeded sample of MATH-500 level-3 questions. At T = 2 it solves none on either set. At T = 1.5 this is 49% pass@1 versus 72% pass@4 on MATH. Sampling variation expands coverage when some continuations still work. Pass@4 gets credit for any correct draw, so this advantage is expected and requires an answer key to measure. The families share a high-temperature decline, but its location and severity vary. These checkpoints differ in architecture, training and baseline accuracy, so the comparison leaves open whether greater capability itself extends the useful range.
 
 ## Does parallel sampling favor a different temperature?
 
@@ -31,6 +35,14 @@ We sampled 16 attempts per question at each nonzero temperature in increments of
 When the **total allowance** is fixed at 4,096 tokens per question, one greedy attempt solved **22/32** and used about **2,139 generated tokens per question**. Four 1,024-token attempts solved 12–15/32 across the four temperatures shown and used about 3,800 tokens per question when all four ran. On this sample, room to finish was worth more than four fresh starts. Greedy itself was not essential: one long attempt at T = 0.7 solved 27/32.
 
 The dotted reference is the single measured long greedy run. The other three curves vary temperature. Parallel attempts can reduce wall-clock latency; these measurements cover correctness and token use only.
+
+Sequential scaling lets a trajectory use its remaining budget to finish a derivation. Parallel scaling spends some of the same budget starting over. On simple questions those starts can repeat the setup and arithmetic, as in the downloads example below. The experiment measures the cost of restarting; it does not identify how many tokens across paths did equivalent mathematical work.
+
+**What counted as a failure?** Across the four temperatures and three allocations in the budget plot, 506 of 896 trajectories failed. **502 hit their cap without a gradable final box; four emitted a wrong box.** The separate long greedy baseline had nine capped misses and one wrong box. Across the wider nonzero-temperature pass@16 sweep, the 8,537 misses included 7,591 capped without a box, 900 naturally stopped without a box, 29 wrong boxes and 17 serving-format failures. An unfinished trace can still contain an arithmetic error.
+
+**Would early stopping change that?** We reran the four short T = 0.7 attempts concurrently. Returning the first response of any kind solved 13/32. Waiting for the first natural stop and cancelling the outstanding requests solved 15/32, matching the original four-draw oracle in this particular run. Sixteen questions had no natural stop, and one first natural stop was wrong. Completion order depends on serving latency; client cancellation gives us no measurement of server-side tokens saved.
+
+**Where is the box?** The original grader reads the last box in the visible answer after generation ends. In the 512 short budget-arm traces, 142 had a complete visible box, and all 142 ended there apart from whitespace. Stopping at the first complete visible box therefore reproduces the grades here. The reasoning channel behaved differently: 490 traces contained a box and continued writing afterward. At least 224 failed traces had already boxed the gold answer somewhere in reasoning. This is one way thinking can repeat work within a single generation. Stopping at a reasoning box would change the task and can stop at a formatting example or intermediate value.
 
 ## What divergence looks like
 
@@ -82,7 +94,7 @@ Wait, looking at the current prompt, there isn't any specific pattern to reject 
 However, the input looks like a standard math word problem.
 ~~~~
 
-At 1.25 the second sentence introduces an unrelated safety review, followed by claims about text absent from the prompt. Other questions at 1.25 retain their arithmetic plan, as the fabric and sprint examples below show.
+At 1.25 the second sentence jumps from shoe prices to an unrelated safety review. The prose is still intelligible: it pursues the wrong task before making claims about text absent from the prompt. Higher temperature can give a low-probability continuation more weight. This trace is consistent with a safety-review pattern becoming a distraction; we did not measure the logits at that decision or establish a distinct internal “basin.” Other questions at 1.25 retain their arithmetic plan, as the fabric and sprint examples below show.
 
 <details>
 <summary>Bolts of fabric</summary>
@@ -185,7 +197,16 @@ To find the total meters James runs in a week, we can break down the calculation
 </details>
 
 
+## Exploring other parallel test-time scaling methods
+
+A stronger model can select which partial solutions receive more tokens. In a 16-question GSM8K pilot, GPT-OSS-120B inspected four Qwen3.5-4B paths every 100 generated tokens, kept two and branched them again. The judged search solved 6/16, independent draws solved 5/16 and random pruning solved 4/16. The judge added 325,903 input and 16,724 output tokens for one additional solve over independent draws. This pilot uses an LLM as a step selector; a trained process reward model could have a different cost profile. [Step-selection experiment](https://github.com/craterink/math-rl/pull/19)
+
+Prompt examples can also change how a search budget is spent. On eight level-5 MATH questions at T = 1.35, moving from zero to four worked examples reduced capped attempts from 22/32 to 7/32 while pass@4 stayed at 3/8. Finishing more often did not guarantee a usable answer. [Zero-, one-, two- and four-example experiment](https://github.com/craterink/math-rl/pull/20)
+
 ## Future directions
+
+- **Why is the middle-temperature plateau flat?** At pass@16, T = 0.1 and 0.7 solved exactly the same 17 questions. T = 0.5 and 1.3 had similar totals but traded successes: 16 shared, three unique to 0.5 and two unique to 1.3. Compare paired gains and losses on fresh draws, then repeat by difficulty and by whether the greedy attempt finished. That separates limited room to improve on easy questions from a short cap that hides changes in search.
+- **Can we calibrate the exploration dial?** The same numerical temperature can imply different next-token uncertainty across models and tasks. On a calibration split, map temperature to achieved token entropy or agreement between final answers. On held-out easy and hard questions, test whether targeting those measured levels gives a more predictable tradeoff between single-attempt accuracy, coverage after several attempts, and tokens spent.
 
 - **Which problems need exploration?** Repeat the allocation comparison on harder problems near each model’s capability limit. Count the questions short sampled attempts rescue after a long greedy miss, and the questions they lose.
 - **Can RL change the useful temperature range?** Fine-tune identical starting checkpoints with rollout temperatures of 1 and 1.25. Sweep decoding temperature for both, and compare accuracy and grading failures against training updates and sampled training tokens.

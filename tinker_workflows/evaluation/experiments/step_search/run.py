@@ -39,7 +39,8 @@ async def post(client, url, payload):
 
 
 async def select(client, question, candidates, keep):
-    prompt = {"problem": question, "candidates": candidates, "number_to_keep": keep}
+    labeled = [{"index": i, "text": text} for i, text in enumerate(candidates)]
+    prompt = {"problem": question, "candidates": labeled, "number_to_keep": keep}
     payload = dict(model=JUDGE, messages=[dict(role="system", content=SELECTION),
                    dict(role="user", content=json.dumps(prompt))], temperature=0, reasoning_effort="low")
     usage = {"prompt_tokens": 0, "completion_tokens": 0}
@@ -51,11 +52,13 @@ async def select(client, question, candidates, keep):
         try:
             indices = json.loads(content or "")
         except json.JSONDecodeError:
-            continue
+            indices = None
         if (isinstance(indices, list) and len(indices) == keep
                 and all(type(i) is int and 0 <= i < len(candidates) for i in indices)
                 and len(set(indices)) == keep):
             return indices, usage
+        payload["messages"].append(dict(role="user", content=
+            f"Return only an array of {keep} distinct indices from {list(range(len(candidates)))}."))
     raise ValueError("Judge did not return the requested unique indices")
 
 

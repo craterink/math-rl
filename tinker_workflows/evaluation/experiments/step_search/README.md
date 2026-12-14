@@ -6,6 +6,16 @@ We compare the judge with two controls: continuing every trajectory independentl
 
 Each API call continues from the exact generated token IDs. The generator gets at most 4,096 new tokens per question in every arm. Input totals count resubmitted prefixes, which may benefit from serving caches. Judge inputs and outputs add cost and sequential latency. Tokens from the two model families have different prices.
 
+On the first 16 GSM8K test questions, judge selection retained every solve from independent sampling and added one (question 9). It saved 965 generator output tokens while adding 16,724 output tokens from the larger judge. One extra solve in this small pilot leaves the benefit uncertain.
+
+| Selection every 100 tokens | Questions solved | Correct terminal branches | Generator output tokens | Judge input / output tokens |
+| --- | ---: | ---: | ---: | ---: |
+| Independent | 5/16 | 15/64 | 60,489 | 0 / 0 |
+| Random survivors | 4/16 | 16/64 | 59,656 | 0 / 0 |
+| GPT-OSS-120B survivors | 6/16 | 18/64 | 59,524 | 325,903 / 16,724 |
+
+Counts cover the completed comparison. Setup retries also consumed tokens before fixing the judge prompt to label candidate indices explicitly. This pilot uses a prompted judge as a process scorer and measures oracle coverage. A trained process reward model or a final answer selector would be separate comparisons.
+
 To reproduce the pilot, run both commands from the repository root.
 
 ```sh

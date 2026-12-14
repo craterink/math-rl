@@ -11,3 +11,4 @@ Run boxed-answer math evaluations with a Tinker-hosted chat model or a saved sam
 ## Experiments
 
 - [How does temperature affect math reasoning?](experiments/decoding/README.md) · [Experiment details](experiments/decoding/EXPERIMENTS.md)
+- [Published model benchmarks and paired thinking modes](experiments/models/README.md)

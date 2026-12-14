@@ -1,0 +1,383 @@
+[
+  {
+    "model": "Qwen/Qwen3-8B",
+    "stage": "Post-trained",
+    "context_training": "Qwen3 pretraining stages 1–2 used 4,096 tokens. Stage 3 used 32,768 for hundreds of billions of tokens. YaRN/DCA extrapolation reaches 4× that length at inference.",
+    "math_code_data": "Family stage 2 increased STEM, code, reasoning and synthetic examples over about 5T tokens with faster learning-rate decay. Math and code teachers supplied synthetic data.",
+    "architecture": "Dense decoder with grouped-query attention and separate numbered layers. Shared-depth recurrence undisclosed.",
+    "joint_rl": "8B is a distilled student. The report assigns reasoning RL and general RL to the flagship teachers.",
+    "other": "8B learned both thinking modes from teacher responses, then matched teacher logits on its own sampled responses.",
+    "sources": [
+      "https://huggingface.co/Qwen/Qwen3-8B/blob/b968826d9c46dd6066d109eabc6255188de91218/README.md",
+      "https://arxiv.org/pdf/2505.09388"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "Qwen/Qwen3.5-35B-A3B-Base",
+    "stage": "Base",
+    "context_training": "262,144 native, with inference-time extrapolation to about 1M. Training lengths and annealing schedule undisclosed.",
+    "math_code_data": "Pretraining math/code shares and enrichment schedule undisclosed.",
+    "architecture": "40 MoE layers. Three Gated DeltaNet layers per attention layer. DeltaNet carries state across tokens. Shared-depth iteration undisclosed.",
+    "joint_rl": "Not applicable to released base weights.",
+    "other": "Early multimodal fusion (family description). Multi-step token prediction is documented for this checkpoint.",
+    "sources": [
+      "https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base/blob/0f0813072d2358973511097385626f21fcb6d422/README.md"
+    ],
+    "checkpoint_type": "base",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "Qwen/Qwen3.5-397B-A17B",
+    "stage": "Post-trained",
+    "context_training": "262,144 native, with inference-time extrapolation to about 1M. Training lengths and annealing schedule undisclosed.",
+    "math_code_data": "Pretraining math/code shares and enrichment schedule undisclosed.",
+    "architecture": "60 MoE layers. Three Gated DeltaNet layers per attention layer. DeltaNet carries state across tokens. Shared-depth iteration undisclosed.",
+    "joint_rl": "Family describes agent RL with progressively harder tasks. Checkpoint-specific joint task/reward mix undisclosed.",
+    "other": "Early multimodal fusion (family description). Multi-step token prediction is documented for this checkpoint.",
+    "sources": [
+      "https://huggingface.co/Qwen/Qwen3.5-397B-A17B/blob/8472618112abcbd45acbcdc58436aff4233c23f7/README.md"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "Qwen/Qwen3.5-4B",
+    "stage": "Post-trained",
+    "context_training": "262,144 native, with inference-time extrapolation to about 1M. Training lengths and annealing schedule undisclosed.",
+    "math_code_data": "Pretraining math/code shares and enrichment schedule undisclosed.",
+    "architecture": "32 dense layers. Three Gated DeltaNet layers per attention layer. DeltaNet carries state across tokens. Shared-depth iteration undisclosed.",
+    "joint_rl": "Family describes agent RL with progressively harder tasks. Checkpoint-specific joint task/reward mix undisclosed.",
+    "other": "Early multimodal fusion (family description). Multi-step token prediction is documented for this checkpoint.",
+    "sources": [
+      "https://huggingface.co/Qwen/Qwen3.5-4B/blob/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/README.md"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "Qwen/Qwen3.5-9B",
+    "stage": "Post-trained",
+    "context_training": "262,144 native, with inference-time extrapolation to about 1M. Training lengths and annealing schedule undisclosed.",
+    "math_code_data": "Pretraining math/code shares and enrichment schedule undisclosed.",
+    "architecture": "32 dense layers. Three Gated DeltaNet layers per attention layer. DeltaNet carries state across tokens. Shared-depth iteration undisclosed.",
+    "joint_rl": "Family describes agent RL with progressively harder tasks. Checkpoint-specific joint task/reward mix undisclosed.",
+    "other": "Early multimodal fusion (family description). Multi-step token prediction is documented for this checkpoint.",
+    "sources": [
+      "https://huggingface.co/Qwen/Qwen3.5-9B/blob/c202236235762e1c871ad0ccb60c8ee5ba337b9a/README.md"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "Qwen/Qwen3.5-9B-Base",
+    "stage": "Base",
+    "context_training": "262,144 native, with inference-time extrapolation to about 1M. Training lengths and annealing schedule undisclosed.",
+    "math_code_data": "Pretraining math/code shares and enrichment schedule undisclosed.",
+    "architecture": "32 dense layers. Three Gated DeltaNet layers per attention layer. DeltaNet carries state across tokens. Shared-depth iteration undisclosed.",
+    "joint_rl": "Not applicable to released base weights.",
+    "other": "Early multimodal fusion (family description). Multi-step token prediction is documented for this checkpoint.",
+    "sources": [
+      "https://huggingface.co/Qwen/Qwen3.5-9B-Base/blob/68c46c4b3498877f3ef123c856ecfde50c39f404/README.md"
+    ],
+    "checkpoint_type": "base",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "Qwen/Qwen3.6-35B-A3B",
+    "stage": "Post-trained",
+    "context_training": "262,144 native, with inference-time extrapolation to about 1M. Training lengths and annealing schedule undisclosed.",
+    "math_code_data": "Pretraining math/code shares and enrichment schedule undisclosed.",
+    "architecture": "40 MoE layers. Three Gated DeltaNet layers per attention layer. DeltaNet carries state across tokens. Shared-depth iteration undisclosed.",
+    "joint_rl": "Joint RL objective and tasks undisclosed.",
+    "other": "Vision encoder and multi-step token prediction. Historical reasoning may be retained across turns.",
+    "sources": [
+      "https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/345d467b117d1fd5eda9b879a5988de9ae5f47a7/README.md"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "Qwen/Qwen3.8-27B",
+    "stage": "Post-trained",
+    "context_training": "262,144 native, with inference-time extrapolation to about 1M. Training lengths and annealing schedule undisclosed.",
+    "math_code_data": "Pretraining math/code shares and enrichment schedule undisclosed.",
+    "architecture": "64 dense layers. Three Gated DeltaNet layers per attention layer. DeltaNet carries state across tokens. Shared-depth iteration undisclosed.",
+    "joint_rl": "Joint RL objective and tasks undisclosed.",
+    "other": "Vision encoder, thinking on/off, configurable reasoning effort and optional retention of reasoning across turns.",
+    "sources": [
+      "https://huggingface.co/Qwen/Qwen3.8-27B/blob/37561816e66b5b9153b1b64c10968c18c1e6f4a0/README.md"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "Qwen/Qwen4-35B-A3B",
+    "stage": "Post-trained",
+    "context_training": "1,048,576 native context. Length curriculum, annealing data and token counts undisclosed for this checkpoint.",
+    "math_code_data": "Pretraining math/code shares and enrichment schedule undisclosed.",
+    "architecture": "40 MoE layers, three Gated DeltaNet layers per Qwen Sparse Attention layer. DeltaNet carries state across tokens. Shared-depth iteration undisclosed.",
+    "joint_rl": "Joint RL objective and tasks undisclosed.",
+    "other": "N-gram embeddings, vision encoder and one multi-token prediction layer trained on multiple steps.",
+    "sources": [
+      "https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/c93e56b88723044caa5fb44d752795e41f7a0cc8/README.md"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash-1017:peft:262144",
+    "stage": "Minor revision of the V4.1-Flash release. Update-specific training changes undisclosed.",
+    "context_training": "Unspecified in the cited release.",
+    "math_code_data": "Unspecified in the cited release.",
+    "architecture": "Unspecified in the cited release.",
+    "joint_rl": "Unspecified in the cited release.",
+    "other": "The original release has a published recipe. the 1017 release reports results without identifying a training intervention.",
+    "sources": [
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "deepseek-ai/DeepSeek-V4.1-Flash:peft:262144",
+    "stage": "45T-token multimodal pretraining from scratch, then SFT, RL and on-policy distillation.",
+    "context_training": "64K sparse-attention training. extension to 1M at the 34T-token mark.",
+    "math_code_data": "Unspecified in the cited release.",
+    "architecture": "Multimodal causal encoder-decoder MoE. 8B active parameters during prefill and 16B during decode.",
+    "joint_rl": "Unspecified in the cited release.",
+    "other": "Synthesized agent tasks and environments with increasing rollout scale.",
+    "sources": [
+      "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "moonshotai/Kimi-K2.6",
+    "stage": "Post-trained agent model.",
+    "context_training": "Unspecified in the cited release.",
+    "math_code_data": "Unspecified in the cited release.",
+    "architecture": "Same architecture as K2.5: MoE with eight routed experts selected per token.",
+    "joint_rl": "Unspecified in the cited release.",
+    "other": "Moonshot describes training the Agent Swarm orchestrator with Parallel-Agent Reinforcement Learning (PARL). That statement concerns the swarm feature.",
+    "sources": [
+      "https://huggingface.co/moonshotai/Kimi-K2.6",
+      "https://www.kimi.com/en/help/agent/agent-swarm"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "moonshotai/Kimi-K3.1-Pro:peft:262144",
+    "stage": "Post-training from Kimi K3.",
+    "context_training": "Parent K3 used progressive context extension to 1M. K3.1 Pro supports 1M. its extension schedule is unspecified.",
+    "math_code_data": "Unspecified in the cited release.",
+    "architecture": "2.8T total / 104B active MoE with native visual inputs and quantization-aware training.",
+    "joint_rl": "Moonshot reports joint RL across hundreds of downstream domains. Per-domain sampling weights, rewards, and update schedule are unspecified.",
+    "other": "K3 parent report describes domain-specialist RL followed by multi-teacher on-policy distillation. the K3.1 release describes the subsequent joint RL.",
+    "sources": [
+      "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+      "https://arxiv.org/abs/2607.24653"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+    "stage": "over 25T tokens of pretraining, SFT, then RL.",
+    "context_training": "34B tokens at 1M context, then 17B tokens alternating 1M and 4K sequences to address a decline on math benchmarks. Separate from the earlier learning-rate decay.",
+    "math_code_data": "Curated and synthetic math and code. named datasets in the developer model card.",
+    "architecture": "Hybrid Mamba and attention layers with sparse experts and multi-token prediction. Mamba carries state across token positions.",
+    "joint_rl": "Multi-environment GRPO across math, code, science, instruction following, tool use and conversation.",
+    "other": "Conversational RLHF.",
+    "sources": [
+      "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16",
+      "https://arxiv.org/html/2604.12374v1#S2.SS6"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16",
+    "stage": "about 20T tokens of pretraining, SFT, then RL.",
+    "context_training": "Final pretraining phase used 1M sequences for 92% of iterations and 4K for 8%. Long-context SFT includes 256K examples.",
+    "math_code_data": "Curated and synthetic math and code. named datasets in the developer model card.",
+    "architecture": "Hybrid Mamba and attention layers with sparse experts and multi-token prediction. Mamba carries state across token positions.",
+    "joint_rl": "Multi-environment GRPO across math, code, science, instruction following, tool use and conversation.",
+    "other": "Conversational RLHF followed by multi-domain on-policy distillation.",
+    "sources": [
+      "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16",
+      "https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-Ultra-Technical-Report.pdf#page=9"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "stage": "Over 20T tokens of pretraining, continued training for multi-token prediction, SFT, then GRPO.",
+    "context_training": "21B tokens of continued pretraining extended context to 1M. Long-context SFT includes 256K examples.",
+    "math_code_data": "Curated and synthetic math and code. named datasets in the developer model card.",
+    "architecture": "Hybrid Mamba and attention layers with sparse experts and multi-token prediction. Mamba carries state across token positions.",
+    "joint_rl": "Multi-environment GRPO across math, code, science, instruction following, tool use and conversation.",
+    "other": "100B-token multi-token prediction warmup followed by 1T tokens of distillation from Nemotron 3 Super Base.",
+    "sources": [
+      "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+      "https://research.nvidia.com/labs/nemotron/Nemotron-3.5-Super-and-Lightning/"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+    "stage": "Foundation model, mid-training, vision-language training, SFT, RL/distillation, then multi-token prediction boosting.",
+    "context_training": "35B tokens of extension to 1M. software-engineering stage at 256K. 9B tokens of long-context recovery.",
+    "math_code_data": "About 65–67B tokens of software-engineering midtraining (release blog and model card) using repositories, issues, build logs and agent trajectories. Card lists math pretraining corpora.",
+    "architecture": "Hybrid Mamba and attention layers with sparse experts and multi-token prediction. Mamba carries state across token positions.",
+    "joint_rl": "Verifiable-reward RL and RLHF with specialized teachers. multi-teacher on-policy distillation combines capabilities.",
+    "other": "100B tokens of Indic continued pretraining.",
+    "sources": [
+      "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+      "https://research.nvidia.com/labs/nemotron/Nemotron-3.5-Super-and-Lightning/"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "openai/gpt-oss-120b",
+    "stage": "Text pretraining followed by supervised fine-tuning and reinforcement learning",
+    "context_training": "128K supported natively. Stage-specific training-length schedule unspecified.",
+    "math_code_data": "Predominantly English text, emphasizing STEM, code and general knowledge. Domain shares unspecified.",
+    "architecture": "Sparse MoE, 116.8B total / 5.1B active, 36 layers and 4 of 128 experts per token. Alternating local and full attention.",
+    "joint_rl": "Reasoning and tool use are post-training targets. Domain mixture and joint versus separate schedules unspecified.",
+    "other": "Three selectable reasoning-effort levels.",
+    "sources": [
+      "https://openai.com/index/introducing-gpt-oss/",
+      "https://cdn.openai.com/pdf/419b6906-9da6-406c-a19d-1bb078ac7637/oai_gpt-oss_model_card.pdf"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "openai/gpt-oss-20b",
+    "stage": "Text pretraining followed by supervised fine-tuning and reinforcement learning",
+    "context_training": "128K supported natively. Stage-specific training-length schedule unspecified.",
+    "math_code_data": "Predominantly English text, emphasizing STEM, code and general knowledge. Domain shares unspecified.",
+    "architecture": "Sparse MoE, 20.9B total / 3.6B active, 24 layers and 4 of 32 experts per token. Alternating local and full attention.",
+    "joint_rl": "Reasoning and tool use are post-training targets. Domain mixture and joint versus separate schedules unspecified.",
+    "other": "Three selectable reasoning-effort levels.",
+    "sources": [
+      "https://openai.com/index/introducing-gpt-oss/",
+      "https://cdn.openai.com/pdf/419b6906-9da6-406c-a19d-1bb078ac7637/oai_gpt-oss_model_card.pdf"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "thinkingmachines/Inkling",
+    "stage": "Pretraining, SFT and asynchronous RL",
+    "context_training": "1M supported. Training-length schedule unspecified.",
+    "math_code_data": "45T multimodal pretraining tokens. Math and code shares unspecified.",
+    "architecture": "Sparse MoE, 975B total / 41B active",
+    "joint_rl": "Two separate reasoning and agentic RL runs, combined by multi-teacher distillation (retrospective description in Inkling 2 Small release).",
+    "other": "System-prompt effort and per-token costs varied across RL samples.",
+    "sources": [
+      "https://thinkingmachines.ai/news/introducing-inkling/",
+      "https://thinkingmachines.ai/news/inkling-2-small/"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "thinkingmachines/Inkling-2-Mini",
+    "stage": "Midtraining expert pruning and 1T tokens of distillation, followed by SFT and RL",
+    "context_training": "Post-trained model supports 1M tokens. Base checkpoint trained up to 512K. Later training schedule unspecified.",
+    "math_code_data": "SFT mixture described as similar to Inkling 2 Small. Exact shares unspecified.",
+    "architecture": "Looped MoE, 26.4B total, 3.4B active on one pass and 5.4B loop-adjusted. Middle 12 of 24 layers run three times. Routes to 8 of 128 experts.",
+    "joint_rl": "2.2T RL tokens over 2,000 steps. Domain mixture unspecified.",
+    "other": "On-policy distillation for alignment. Expert count pruned from 384 to 128.",
+    "sources": [
+      "https://thinkingmachines.ai/model-card/inkling-2-mini/",
+      "https://thinkingmachines.ai/news/inkling-2-mini/",
+      "https://thinkingmachines.ai/model-card/inkling-2-mini-base/"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Documented, three passes over middle 12 layers"
+  },
+  {
+    "model": "thinkingmachines/Inkling-2-Mini-Base",
+    "stage": "Released base checkpoint before supervised instruction tuning and reasoning RL",
+    "context_training": "Trained up to 512K tokens.",
+    "math_code_data": "Multimodal pretraining. Math and code shares unspecified.",
+    "architecture": "Looped MoE, 26.4B total, 3.4B active on one pass and 5.4B loop-adjusted. Middle 12 of 24 layers run three times. Routes to 8 of 128 experts.",
+    "joint_rl": "No post-training RL at this checkpoint.",
+    "other": "The released base ends after expert pruning and recovery by distillation from a larger base teacher.",
+    "sources": [
+      "https://thinkingmachines.ai/model-card/inkling-2-mini-base/",
+      "https://thinkingmachines.ai/news/inkling-2-mini/",
+      "https://thinkingmachines.ai/news/inkling-2-mini-base/"
+    ],
+    "checkpoint_type": "base",
+    "depth_loop": "Documented, three passes over middle 12 layers"
+  },
+  {
+    "model": "thinkingmachines/Inkling-2-Small",
+    "stage": "Four training phases followed by joint asynchronous RL and alignment distillation",
+    "context_training": "H2 trained at 512K. H3 trained at 1M. Main RL used 256K and context compaction.",
+    "math_code_data": "H1 included natural language, code and images across 8.4T tokens. H3 and H4 included filtered reasoning and agent trajectories.",
+    "architecture": "Sparse MoE, 594B total / 17B active",
+    "joint_rl": "1,075 joint RL steps, >17M rollouts. Coding accounted for 38.5% of rollouts and 65% of tokens. STEM/reasoning accounted for 7% and 7.6%, respectively.",
+    "other": "RL also included document work, tool use, safety and vision. Distinguish RL mixture shares from pretraining shares.",
+    "sources": [
+      "https://thinkingmachines.ai/news/inkling-2-small/",
+      "https://thinkingmachines.ai/model-card/inkling-2-small/"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "thinkingmachines/Inkling-Small",
+    "stage": "Revised pretraining mixture, partially on-policy distilled preview, then two additional weeks of agentic coding RL",
+    "context_training": "Training-length schedule unspecified.",
+    "math_code_data": "Final checkpoint received additional coding RL. Math and code token shares unspecified.",
+    "architecture": "Sparse MoE, 276B total / 12B active",
+    "joint_rl": "Coding-specific continuation reported. Joint task mixture unspecified.",
+    "other": "Inkling served as the teacher for preview distillation.",
+    "sources": [
+      "https://thinkingmachines.ai/news/inkling-small/",
+      "https://thinkingmachines.ai/news/introducing-inkling/"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "zai-org/GLM-5.3-Flash:peft:262144",
+    "stage": "New base pretrained on 30T multimodal tokens.",
+    "context_training": "Unspecified in the cited release.",
+    "math_code_data": "Unspecified in the cited release.",
+    "architecture": "Hybrid sparse and linear attention, manifold-constrained hyper-connections.",
+    "joint_rl": "Unspecified in the cited release.",
+    "other": "The release exposes three reasoning budgets, with maximum effort used for benchmark reproduction.",
+    "sources": [
+      "https://huggingface.co/zai-org/GLM-5.3-Flash"
+    ],
+    "checkpoint_type": "chat release (post-training stages undisclosed)",
+    "depth_loop": "Undisclosed in cited sources"
+  },
+  {
+    "model": "zai-org/GLM-5.3:peft:262144",
+    "stage": "Shares the GLM-5.2 base. Z.ai attributes the gains to post-training.",
+    "context_training": "Unspecified in the cited release.",
+    "math_code_data": "Unspecified in the cited release.",
+    "architecture": "Unspecified in the cited release.",
+    "joint_rl": "Unspecified in the cited release.",
+    "other": "Unspecified in the cited release.",
+    "sources": [
+      "https://huggingface.co/zai-org/GLM-5.3"
+    ],
+    "checkpoint_type": "post-trained",
+    "depth_loop": "Undisclosed in cited sources"
+  }
+]

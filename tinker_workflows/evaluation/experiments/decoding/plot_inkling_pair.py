@@ -14,7 +14,7 @@ def script_drift(text):
 
 def main(directory):
     rows = [json.loads(path.read_text()) for path in directory.glob("*.json")]
-    fig, axes = plt.subplots(1, 3, figsize=(10, 3.5), sharey=True, layout="constrained")
+    fig, ax = plt.subplots(figsize=(6.4, 3.7), layout="constrained")
     panels = {}
     paired_ids = None
     for model, label, color in [("Inkling-2-Mini-Base", "Mini Base", "#625694"),
@@ -31,19 +31,17 @@ def main(directory):
             assert len({q for q,_ in keys}) == 24 and {s for _,s in keys} == {0,1}
             outcomes = np.array([r["correct"] for r in cell]).reshape(24,2)
             matrices.append(outcomes.mean(axis=1))
-            series.append((t, outcomes.mean(), np.mean([r["answer"] is not None for r in cell]), np.mean([script_drift(r["text"]) for r in cell])))
+            series.append((t, outcomes.mean()))
             print(label, t, int(outcomes.sum()), sum(r["answer"] is not None for r in cell),
                   sum(r["finish"] == "length" for r in cell), sum(script_drift(r["text"]) for r in cell))
         panels[label] = np.array(matrices)
-        x, accuracy, boxed, drift = zip(*series)
-        for ax, y in zip(axes, [accuracy, boxed, drift]):
-            ax.plot(x, y, "o-", label=label, color=color)
-    for ax, title in zip(axes, ["Correct final box", "Complete box present", "Script drift in output"]):
-        ax.set(title=title, xlabel="Sampling temperature", ylim=(-.04,1.04))
-        ax.yaxis.set_major_formatter(PercentFormatter(1))
-        ax.grid(axis="y", alpha=.2)
-        ax.spines[["top","right"]].set_visible(False)
-    axes[0].legend(frameon=False)
+        x, accuracy = zip(*series)
+        ax.plot(x, accuracy, "o-", label=label, color=color)
+    ax.set(xlabel="Sampling temperature", ylabel="Correct final box", ylim=(-.04, 1.04))
+    ax.yaxis.set_major_formatter(PercentFormatter(1))
+    ax.grid(axis="y", alpha=.2)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(frameon=False)
     fig.suptitle("Inkling 2 Mini · MATH-500 level 5 · 2,048 tokens per attempt")
     fig.savefig(Path(__file__).with_name("inkling-pair.svg"),metadata={"Date":None})
     delta = panels["Mini (post-trained)"] - panels["Mini Base"]

@@ -18,13 +18,13 @@ Can a more capable model keep the temperature “contained” for a bit longer? 
 
 ### Does post-training help contain high temperature?
 
-![Inkling 2 Mini Base and post-trained Mini on level-5 MATH: accuracy, box rate and script drift](inkling-pair.svg)
+![Inkling 2 Mini Base and post-trained Mini on level-5 MATH: correct final box by temperature](inkling-pair.svg)
 
 We gave Inkling 2 Mini Base and its post-trained counterpart the same plain-text math worksheet, including the same few-shot example, so both checkpoints could continue directly after “Solution:”. We drew 24 random MATH-500 level-5 problems (selection seed 952), then sampled each twice per temperature with a 2,048-token cap. The native chat format could give the post-trained model a different curve. [Mini Base](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base) · [Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
 
 **Post-trained Mini still found some answers after Base stopped solving problems.** At T = 1.25 it got 8/48 attempts right to Base’s 0/48, and at 1.5 it got 4/48 to Base’s 0/48. But Mini also started much higher at 0.7 (29/48 versus 12/48). Its absolute accuracy fell further by 1.5: 52 percentage points versus 25 for Base. Both reached zero at 1.75. This is evidence for a useful range extending a little further on this pair, with a substantial baseline advantage.
 
-Did the outputs actually diverge, or just miss the box? For a rough check on these English prompts, the third panel flags outputs with at least 100 letters where at least 20% are non-Latin. At 1.25 that happened in 16/48 Base outputs and 6/48 Mini outputs. At 2.0 it happened in every output from both. This catches one conspicuous kind of drift and misses coherent-looking mathematical errors.
+Did the outputs actually diverge, or just miss the box? For a rough check on these English prompts, we counted outputs with at least 100 letters where at least 20% are non-Latin. At 1.25 that happened in 16/48 Base outputs and 6/48 Mini outputs. At 2.0 it happened in every output from both. This catches one conspicuous kind of drift and misses coherent-looking mathematical errors.
 
 ## Does parallel sampling favor a different temperature?
 

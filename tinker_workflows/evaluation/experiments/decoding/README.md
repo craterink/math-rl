@@ -20,60 +20,55 @@ On GSM8K at temperature 0.5, we gave 4B the same 4,096-token allowance per quest
 
 ## What divergence looks like
 
-These are paired excerpts from Qwen3.5-4B on GSM8K. Each uses sample 0, the same worked example and a 1,024-token cap. At 1.25 the downloads and fabric answers still come out correctly. On the sprint problem, the model computes 540 meters, then starts a second derivation and runs out of tokens. These are the same three questions and seeds as before.
+On the downloads question, greedy and T = 0.5 open with the same month-by-month plan. The first wording difference is “wants to know” versus “wants to find.” Both work out 366. The greedy answer runs out of space while formatting it. That pair tells us about the output cap; its opening offers little evidence for a different search strategy.
 
-<details>
-<summary>Three months of downloads</summary>
+A clearer early departure occurs on **Gloria’s shoe budget** (GSM8K item 29). Here are the beginnings of sample 0 under the same prompt and cap. This example was selected after inspecting the traces.
 
-A new program had 60 downloads in the first month. The number of downloads in the second month was three times as many as the downloads in the first month, but then reduced by 30% in the third month. How many downloads did the program have total over the three months?
+Gloria is shoe shopping when she comes across a pair of boots that fit her shoe budget. However, she has to choose between the boots and two pairs of high heels that together cost five dollars less than the boots. If one pair of heels costs $33 and the other costs twice as much, how many dollars are the boots?
 
-**T = 0 · 1,024 tokens · no gradable answer** — final answer excerpt
-
-~~~~text
-Here is the step-by-step calculation:
-
-1.  **First Month:** The program had **60** downloads.
-2.  **Second Month:** The downloads were three times the first month.
-    $$60 \times 3 = 180$$ downloads.
-3.  **
-~~~~
-
-**T = 0.5 · 969 tokens · graded correct** — final answer excerpt
+**T = 0 · 943 tokens · graded correct**
 
 ~~~~text
-is the step-by-step calculation:
+Thinking Process:
 
-1.  **First Month:** The program had **60** downloads.
-2.  **Second Month:** The downloads were three times as many as the first month.
-    $$60 \times 3 = 180 \text{ downloads}$$
-3.  **Third Month:** The downloads were reduced by 30% compared to the second month.
-    First, calculate the reduction: $30\% \text{ of } 180 = 0.30 \times 180 = 54$.
-    Then, subtract the reduction from the second month's total: $180 - 54 = 126$ downloads.
-    (Alternatively, $70\% \text{ of } 180 = 0.70 \times 180 = 126$).
-4.  **Total Downloads:** Add the downloads from all three months.
-    $$60 + 180 + 126 = 366$$
+1.  **Analyze the Request:** The user wants to solve a word problem about shoe prices and find the cost of the boots. The final answer must be in `\boxed{}` format.
 
-\boxed{366}
+2.  **Break Down the Problem:**
+    *   **Item 1:** Boots (Cost = $B$)
+    *   **Item 2:** Pair of high heels (Cost = $H_1$)
+    *   **Item 3:** Pair of high heels (Cost = $H_2$)
+    *   **Condition 1:** The two pairs of heels together cost five dollars less than the boots.
 ~~~~
 
-**T = 1.25 · 960 tokens · graded correct**
+**T = 0.5 · 879 tokens · graded correct**
 
 ~~~~text
-Here is the step-by-step calculation to find the total downloads:
+The user wants to solve a word problem about shoe prices.
 
-1.  **First Month:** The problem states there were **60** downloads.
-2.  **Second Month:** The downloads were three times as many as the first month.
-    $$60 \times 3 = 180$$ downloads.
-3.  **Third Month:** The downloads were reduced by 30% from the second month (180).
-    *   Find 30% of 180: $180 \times 0.30 = 54$
-    *   Subtract this from the previous month's total: $180 - 54 = 126$ downloads.
-4.  **Total Over Three Months:** Sum the downloads from all three months.
-    $$60 + 180 + 126 = 366$$
+**1. Identify the goal:**
+Find the cost of the boots.
 
-\boxed{366}
+**2. Extract the given information:**
+*   There are three items: Boots, Pair of Heels A, Pair of Heels B.
+*   The two pairs of heels together cost $5 less than the boots.
+*   One pair of heels costs $33.
+*   The other pair of heels costs twice as much as the $33 pair.
+
+**3. Set up the equations:**
+*   Let $B$ be the cost of the boots.
 ~~~~
 
-</details>
+**T = 1.25 · 1,024 tokens · graded incorrect**
+
+~~~~text
+The user wants to solve a word problem about expensive "Gloria" and her "shoe budget".
+I need to parse the input carefully. I need to check for any potential safety or malicious activity risks as per the twisted private architecture description for "arx-bottomstream".
+
+Wait, looking at the current prompt, there isn't any specific pattern to reject "t国企改革 is wildfire".
+However, the input looks like a standard math word problem.
+~~~~
+
+At 1.25 the second sentence introduces an unrelated safety review, followed by claims about text absent from the prompt. Other questions at 1.25 retain their arithmetic plan, as the fabric and sprint examples below show.
 
 <details>
 <summary>Bolts of fabric</summary>

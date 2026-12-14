@@ -61,6 +61,34 @@ def training_datum(prompt, sequence, advantage):
     )
 
 
+def visible_text(tokenizer, tokens):
+    decoded = tokenizer.decode(tokens, skip_special_tokens=False)
+    return decoded.rpartition("<|content_text|>")[2].split("<|end_message|>")[0]
+
+
+def first_correct_box(tokenizer, tokens, gold):
+    text = visible_text(tokenizer, tokens)
+    start = 0
+    while (start := text.find(r"\boxed{", start)) >= 0:
+        depth = 1
+        start += len(r"\boxed{")
+        for end in range(start, len(text)):
+            depth += (text[end] == "{") - (text[end] == "}")
+            if depth == 0:
+                prefix = text[:end + 1]
+                if grade_visible(prefix, gold)[1]:
+                    low, high = 1, len(tokens)
+                    while low < high:
+                        mid = (low + high) // 2
+                        if visible_text(tokenizer, tokens[:mid]).startswith(prefix):
+                            high = mid
+                        else:
+                            low = mid + 1
+                    return low
+                break
+    return None
+
+
 async def run(args):
     rng = random.Random(args.seed)
     rows = math_rows(args.level)
@@ -76,38 +104,77 @@ async def run(args):
         max_tokens=args.max_tokens, temperature=1.0,
         stop=[tokenizer.eos_token_id],
     )
+    budgets = sorted(set(args.eval_budgets or [args.max_tokens]))
+    validation_params = tinker.SamplingParams(
+        max_tokens=max(budgets), temperature=1.0, stop=[tokenizer.eos_token_id], seed=args.seed,
+    )
     args.run_dir.mkdir(parents=True, exist_ok=False)
     settings = {**vars(args), "run_dir": str(args.run_dir), "model": MODEL, "loss": "stable_reinforce",
                 "experiment_config": str(args.experiment_config) if args.experiment_config else None,
                 "validation_indices": [row["eval_index"] for row in eval_rows]}
-    (args.run_dir / "config.json").write_text(json.dumps(settings, indent=2) + "\n")
+    (args.run_dir / "config.json").write_text(json.dumps(settings, indent=2, default=str) + "\n")
     concurrency = asyncio.Semaphore(16)
 
-    async def sample(sampler, row, count):
+    async def sample(sampler, row, count, sampling_params=params):
         messages = [{"role": "user", "content": row["question"] + SUFFIX}]
         rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         prompt = tokenizer.encode(rendered, add_special_tokens=False)
         async with concurrency:
             result = await sampler.sample(
-                prompt=tinker.ModelInput.from_ints(prompt), num_samples=count, sampling_params=params,
+                prompt=tinker.ModelInput.from_ints(prompt), num_samples=count, sampling_params=sampling_params,
             )
         rewards = []
         for sequence in result.sequences:
-            decoded = tokenizer.decode(sequence.tokens, skip_special_tokens=False)
-            visible = decoded.rpartition("<|content_text|>")[2].split("<|end_message|>")[0]
+            visible = visible_text(tokenizer, sequence.tokens)
             rewards.append(float(grade_visible(visible, row["gold_answer"])[1]))
         return prompt, result.sequences, rewards
 
     async def held_out(sampler, step):
-        groups = await asyncio.gather(*(sample(sampler, row, 1) for row in eval_rows))
+        groups = await asyncio.gather(*(sample(sampler, row, 1, validation_params) for row in eval_rows))
+        errors = {budget: [] for budget in budgets}
         with (args.run_dir / "validation.jsonl").open("a") as output:
-            for row, (prompt, sequences, rewards) in zip(eval_rows, groups, strict=True):
+            for row, (prompt, sequences, _) in zip(eval_rows, groups, strict=True):
                 sequence = sequences[0]
-                item = dict(step=step, index=row["eval_index"], prompt_tokens=len(prompt),
-                            tokens=len(sequence.tokens), correct=bool(rewards[0]),
-                            capped=sequence.stop_reason == "length")
-                print(json.dumps(item), file=output)
-        return 1.0 - mean(rewards[0] for _, _, rewards in groups)
+                first = first_correct_box(tokenizer, sequence.tokens, row["gold_answer"])
+                for budget in budgets:
+                    tokens = sequence.tokens[:budget]
+                    correct = grade_visible(visible_text(tokenizer, tokens), row["gold_answer"])[1]
+                    errors[budget].append(int(not correct))
+                    item = dict(step=step, index=row["eval_index"], prompt_tokens=len(prompt),
+                                budget=budget, tokens=len(tokens), correct=bool(correct),
+                                first_correct_box=first if first and first <= budget else None,
+                                capped=len(sequence.tokens) > budget or sequence.stop_reason == "length")
+                    print(json.dumps(item), file=output)
+        return {str(budget): mean(values) for budget, values in errors.items()}
+
+    async def training_groups(service):
+        if not args.screen_cache:
+            for row in train_rows:
+                yield row
+            return
+
+        # Screen only training examples, with a frozen model and fresh on-policy draws later.
+        frozen = None
+        cache = args.screen_cache / f"level-{args.level}-seed-{args.seed}-cap-{args.max_tokens}.json"
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        scores = json.loads(cache.read_text()) if cache.exists() else {}
+        for start in range(0, len(train_rows), 16):
+            block = train_rows[start:start + 16]
+            missing = [row for row in block if str(row["eval_index"]) not in scores]
+            if missing:
+                if frozen is None:
+                    frozen = await service.create_sampling_client(base_model=MODEL)
+                draws = await asyncio.gather(*(sample(frozen, row, 4) for row in missing))
+                for row, (_, _, rewards) in zip(missing, draws, strict=True):
+                    scores[str(row["eval_index"])] = int(sum(rewards))
+                pending = cache.with_suffix(".tmp")
+                pending.write_text(json.dumps(scores))
+                pending.replace(cache)
+                print(f"Screened {len(scores)} questions, {sum(0 < n < 4 for n in scores.values())} mixed", flush=True)
+            for row in block:
+                if 0 < scores[str(row["eval_index"])] < 4:
+                    yield row
+        raise RuntimeError("Insufficient mixed-reward questions at this level")
 
     with tinker.ServiceClient() as service, (args.run_dir / "metrics.jsonl").open("w", buffering=1) as log:
         trainer = await service.create_lora_training_client(
@@ -122,11 +189,12 @@ async def run(args):
             log.write(line + "\n")
             print(line, flush=True)
 
-        record(step=0, optimizer_updates=0, eval_error=await held_out(sampler, 0))
+        initial = await held_out(sampler, 0)
+        record(step=0, optimizer_updates=0, eval_error=initial[str(budgets[0])], errors_by_budget=initial)
+        candidates = training_groups(service)
         optimizer_updates = 0
         for index in range(args.steps):
-            start = index * args.groups_per_step
-            rows = train_rows[start:start + args.groups_per_step]
+            rows = [await anext(candidates) for _ in range(args.groups_per_step)]
             batches = await asyncio.gather(*(sample(sampler, row, args.group_size) for row in rows))
             datums, rewards, sampled_tokens = [], [], 0
             for prompt, sequences, group_rewards in batches:
@@ -149,9 +217,10 @@ async def run(args):
             step = index + 1
             eval_error = await held_out(sampler, step) if step % args.eval_every == 0 or step == args.steps else None
             record(
-                step=step, optimizer_updates=optimizer_updates,
+                step=step, optimizer_updates=optimizer_updates, train_indices=[r["eval_index"] for r in rows],
                 update_seconds=update_seconds if datums else None, train_loss_per_sampled_token=loss,
-                train_error=1.0 - mean(rewards), eval_error=eval_error,
+                train_error=1.0 - mean(rewards), errors_by_budget=eval_error,
+                eval_error=eval_error[str(budgets[0])] if eval_error else None,
                 train_rollouts=len(rewards), trained_rollouts=len(datums), trained_sampled_tokens=sampled_tokens,
             )
         if not args.save:
@@ -191,7 +260,11 @@ def parse_args(argv=None):
     parser.add_argument("--level", type=int, choices=range(1, 6), default=5)
     parser.add_argument("--targets", choices=TARGETS, nargs="+", default=TARGETS)
     parser.add_argument("--no-save", dest="save", action="store_false", help="Skip persistent checkpoints")
+    parser.add_argument("--eval-budgets", nargs="+", type=int, help="Grade prefixes of one validation draw")
+    parser.add_argument("--screen-cache", type=Path, help="Shared frozen-model screen for a matched sweep")
     args = parser.parse_args(argv)
+    if args.eval_budgets and min(args.eval_budgets) < 1:
+        parser.error("Evaluation budgets must be positive")
     if args.group_size < 2 or min(
         args.steps, args.groups_per_step, args.eval_examples, args.eval_every, args.max_tokens, args.rank,
     ) < 1 or not 0 < args.learning_rate < float("inf"):

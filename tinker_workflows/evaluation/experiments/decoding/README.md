@@ -2,7 +2,7 @@
 
 ![Qwen3.5-4B pass@k on GSM8K, by number of attempts](pass-at-k.svg)
 
-On the same 32 GSM8K questions, every attempt had a 1,024-token limit. Greedy retries repeated the same answers and solved seven questions. At temperature 0.5, four attempts solved 14: eight greedy misses were recovered and one greedy success was lost. At temperature 2, outputs sometimes became incoherent, and none of the 128 attempts delivered a gradable box. [Greedy formatting loops](#when-greedy-gets-stuck) · [Search on harder questions](#can-sampling-rescue-a-hard-question) · [Examples from the same prompt](#what-divergence-looks-like)
+On the same 32 GSM8K questions, every attempt had a 1,024-token limit. Greedy retries repeated the same answers and solved seven questions. At temperature 0.5, four attempts solved 14: eight greedy misses were recovered and one greedy success was lost. At temperature 2, outputs sometimes became incoherent, and none of the 128 attempts delivered a gradable box. [Compare outputs on the same prompt.](#what-divergence-looks-like)
 
 ## Where does performance drop?
 
@@ -12,84 +12,145 @@ Each point counts questions solved at least once in four attempts. All models us
 
 At temperature 1, 4B solved 12/32, 9B solved 18/32 and 35B-A3B solved 11/32. At temperature 2 the same models solved 0, 0 and 0 respectively. The 35B-A3B checkpoint uses a mixture of experts with 3B active parameters; the curves compare released checkpoints under a short output cap.
 
-## Can sampling rescue a hard question?
-
-We screened 24 randomly drawn MATH-500 problems at temperature 0.1. Qwen3.5-4B missed ten twice. On the first eight misses in draw order, we gave both models four fresh attempts per temperature, each capped at 4,096 tokens. Raising temperature from 0.1 to 0.75 took 4B from **one to two solves** and 9B from **two to four**. At 1.25 they fell to zero and two. Most attempts hit the cap. Eight questions selected on 4B are too few to establish a general size effect. [Fresh-seed comparison on MATH levels 3–5](hard-math.md)
-
 ## One long attempt or four short ones?
 
 On GSM8K at temperature 0.5, we gave 4B the same 4,096-token allowance per question. **One long attempt solved 22/32**, including all 14 solved by four short attempts. It also used 39% fewer generated tokens (73,528 versus 121,364). The short strategy spent much of its budget restarting: 91 of 128 attempts hit their 1,024-token cap.
 
 ## What divergence looks like
 
-GSM8K item 10 asks for total downloads across three months. The answer is 366. These are verbatim excerpts from Qwen3.5-4B, seed 0, with the same prompt and cap.
+These are paired excerpts from Qwen3.5-4B on GSM8K. Each uses sample 0, the same worked example and a 1,024-token cap. The examples illustrate the failure modes behind the curves.
 
-**Greedy** reached the right number but exhausted its budget preparing to answer. All four runs repeated this ending:
+<details>
+<summary>Three months of downloads</summary>
 
-```text
-Result: 366.
+A new program had 60 downloads in the first month. The number of downloads in the second month was three times as many as the downloads in the first month, but then reduced by 30% in the third month. How many downloads did the program have total over the three months?
 
-    Calculation is solid.
+**T = 0 · 1,024 tokens · no gradable answer** — final answer excerpt
 
-    Final check of the prompt requirements: "Write your answer in \boxed{} format."
+~~~~text
+Here is the step-by-step calculation:
 
-    Ready to write.
-```
+1.  **First Month:** The program had **60** downloads.
+2.  **Second Month:** The downloads were three times the first month.
+    $$60 \times 3 = 180$$ downloads.
+3.  **
+~~~~
 
-**Temperature 0.5** delivered a visible answer in 969 tokens:
+**T = 0.5 · 969 tokens · graded correct** — final answer excerpt
 
-```text
+~~~~text
+is the step-by-step calculation:
+
+1.  **First Month:** The program had **60** downloads.
+2.  **Second Month:** The downloads were three times as many as the first month.
+    $$60 \times 3 = 180 \text{ downloads}$$
+3.  **Third Month:** The downloads were reduced by 30% compared to the second month.
+    First, calculate the reduction: $30\% \text{ of } 180 = 0.30 \times 180 = 54$.
+    Then, subtract the reduction from the second month's total: $180 - 54 = 126$ downloads.
+    (Alternatively, $70\% \text{ of } 180 = 0.70 \times 180 = 126$).
+4.  **Total Downloads:** Add the downloads from all three months.
     $$60 + 180 + 126 = 366$$
 
 \boxed{366}
-```
+~~~~
 
-**Temperature 2** lost coherence near the start of its reasoning:
+**T = 2 · 1,024 tokens · no gradable answer** — opening of the reasoning
 
-```text
+~~~~text
 Thinking Process:
 
-1.  **_LENGTHжание当年中有 Innenaner_handling(tuple.acquire_queryizare "Proyect URL))^zukMaterialURL.AmountTubeabبعادTu뜻рованныхPatterngg"url TTC表现为;</ อัน جاه国家机关 );而入抵抗已經.Gu
-```
+1.  **_LENGTHжание当年中有 Innenaner_handling(tuple.acquire_queryizare "Proyect URL))^zukMaterialURL.AmountTubeabبعادTu뜻рованныхPatterngg"url TTC表现为;</ อัน جاه国家机关 );而入抵抗已經.GuidEebeneong Physics丁(Byteത്രของคน温差ReturnValueacks eclMeeting ManagerFromArray-bottomRequest font.At.profile Требования.'toggleFloatounter`通 Reject обладаютzie划分[M
+~~~~
 
-## When greedy gets stuck
+</details>
 
-Two Qwen3.5-4B traces show the same decision reopening *within one attempt*. Both had already computed the correct price. On each question, all four greedy attempts repeated the same trajectory and hit the 1,024-token cap without a visible boxed answer.
+<details>
+<summary>Bolts of fabric</summary>
 
-**Cynthia’s ice cream · $16**
+A robe takes 2 bolts of blue fiber and half that much white fiber.  How many bolts in total does it take?
 
-```text
-Actually, "how much" implies currency. I will write `\boxed{16}`. Wait, no, usually money answers include the symbol. Let's write `\boxed{16}`. No, let's write `\boxed{\$16}`. It's more accurate.
-```
+**T = 0 · 541 tokens · graded correct** — final answer excerpt
 
-**Mishka’s clothing · $243**
+~~~~text
+The robe takes 2 bolts of blue fiber.
+It takes half that much white fiber, which is $2 / 2 = 1$ bolt.
 
-```text
-Actually, looking at the first prompt, it was a count. This is a monetary sum. I will write `\boxed{243}`. Or `\boxed{243.00}`. Let's just use `\boxed{243}`. Wait, checking the calculation again.
-```
+Total bolts = 2 (blue) + 1 (white) = 3 bolts.
 
-These are two observed examples of formatting rumination. The count of capped attempts alone cannot tell us how common this behavior is.
+\boxed{3}
+~~~~
 
-## Can one rare token rescue a trajectory?
+**T = 0.5 · 488 tokens · graded correct** — final answer excerpt
 
-On Janet’s egg problem, a successful temperature-0.5 trajectory reached “The” at the end of a formatting checklist. Its next token was ` final` (6.9% by the returned logprob); the top alternative was ` user` (84.3%). We fixed the first 309 generated tokens, forced one of those two continuations, then sampled the rest with matched seeds and the original 1,024-token total cap.
+~~~~text
+The robe takes 2 bolts of blue fiber.
+It takes half that much white fiber, which is $2 \div 2 = 1$ bolt.
+Total bolts = $2 + 1 = 3$.
 
-Of four candidate forks tested on successful trajectories, this looked most promising: **23/24** solves after “The final” versus **18/24** after “The user.” On **64 fresh seed pairs** it was **43/64 versus 45/64**. The rare token rescued 12 seeds but lost 14 others. A one-token change could flip an individual completion; the apparent average advantage did not replicate on this prefix.
+\boxed{3}
+~~~~
 
-## Where does a successful trajectory become less predictable?
+**T = 2 · 1,024 tokens · no gradable answer** — opening of the reasoning
 
-![Qwen3.5-4B rolling surprisal across six successful GSM8K completions](surprisal.svg)
+~~~~text
+After two誓言bash့် श梅林 GUILayout/link humano提倡edlyのFour clothes-alert
+~~~~
 
-We replayed two GSM8K items that succeeded at all three temperatures, holding the seed fixed within each item. Each strip shows the mean of −log₂(p) over 24 consecutive sampled tokens, using Tinker’s returned log probabilities. Teal marks the end of reasoning. White space beyond each strip reflects different completion lengths.
+Opening of the answer channel
 
-On the sprint problem at temperature 1.25, the darkest window contains the garbled phrase “Rest surices”; the model still delivered the correct final answer, 540. A pale window contains routine multiplication. These contrasts locate predictable execution and candidate exploration. Surprisal alone cannot distinguish a useful alternative strategy from a wording glitch.
+~~~~text
+链路_rt-con cổycled[Unit policies』（ العلاقاتريا tendráologo Aug قبلستخدمコンサル光盘يار associations(cuda Secureaje spécialisé aime_LENGTHжание当年 safeguards Innen电源线_handling(tuple tolua»:izare通知如下承包商\admin URL债权人zukMaterialinal.Amount hộp destinadosبعاددرس뜻 counsel antibiotgg"url TTC Home;</foo جاه国家机关ыр而入抵抗已經.Guid<Employeeebeneong Physics丁(Byteത്രของคน assegur泌尿外科
+~~~~
 
-## Can the first non-greedy token rescue a capped trajectory?
+</details>
 
-![Qwen3.5-4B first-disagreement interventions with rolling surprisal](first-disagreement.svg)
+<details>
+<summary>Weekly sprint distance</summary>
 
-Six of 32 GSM8K items met both criteria: greedy decoding hit the 1,024-token cap without a correct final box, and at least one of four temperature-1 attempts stopped with a correct box. For each item we took the lowest successful seed. At the first differing generated token ID (diamond), we substituted the sampled token, then decoded greedily for the remaining budget. Colors describe the successful temperature-1 reference; the label at right grades the intervention.
+James decides to run 3 sprints 3 times a week.  He runs 60 meters each sprint.  How many total meters does he run a week?
 
-**Four of six recovered.** In all four, the very first generated token changed from `Thinking` to `The`. Janet’s egg problem then finished correctly in 436 tokens. The two unsuccessful primary interventions occurred at positions 19 and 41 (1-based). Replaying the greedy token at each fork reproduced the entire original greedy output exactly.
+**T = 0 · 559 tokens · graded correct** — final answer excerpt
 
-Testing every successful reference seed yielded 6/10 successful substitutions, or 5/9 distinct item–prefix–token interventions after deduplicating one repeated fork. Five of the six items could be rescued by at least one substitution. This is conditional on observing a successful temperature-1 reference. Cap exhaustion alone does not diagnose rumination.
+~~~~text
+To find the total meters James runs in a week, we can break it down into steps:
+
+1.  **Calculate the distance run in one session:**
+    James runs 3 sprints, and each sprint is 60 meters.
+    $$3 \text{ sprints} \times 60 \text{ meters/sprint} = 180 \text{ meters}$$
+
+2.  **Calculate the total distance run in a week:**
+    He runs this session 3 times a week.
+    $$180 \text{ meters/session} \times 3 \text{ sessions/week} = 540 \text{ meters}$$
+
+\boxed{540}
+~~~~
+
+**T = 0.5 · 574 tokens · graded correct** — final answer excerpt
+
+~~~~text
+To find the total meters James runs in a week, we can break down the calculation:
+
+1.  **Calculate the distance per session:**
+    James runs 3 sprints, and each sprint is 60 meters.
+    $3 \text{ sprints} \times 60 \text{ meters/sprint} = 180 \text{ meters}$ per session.
+
+2.  **Calculate the total distance per week:**
+    He runs this session 3 times a week.
+    $180 \text{ meters/session} \times 3 \text{ sessions/week} = 540 \text{ meters}$ per week.
+
+\boxed{540}
+~~~~
+
+**T = 2 · 1,024 tokens · no gradable answer** — opening of the reasoning
+
+~~~~text
+humano提倡edly Karélet clothes-alert
+~~~~
+
+Opening of the answer channel
+
+~~~~text
+链路_rt-con cổycled[Unit policies』（ العلاقاتريا tendrá camps Aug قبلستخدم cette光盘يار associations civ cuotasaje spécialisé aime_LENGTHжание当年 safeguards Innen电源线 Philly(tuple tolua»:izare通知如下承包商\admin-center GermanszukMaterial Klass.Amount hộp destinados Zuhauseدرس뜻 counsel antibiotgg"url TTC Home vows อัน جاه国家机关 mount materials抵抗 CÔNG.Guid<Employeeebeneong P
+~~~~
+
+</details>

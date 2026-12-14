@@ -11,3 +11,4 @@ Run boxed-answer math evaluations with a Tinker-hosted chat model or a saved sam
 ## Experiments
 
 - [How does temperature affect math reasoning?](experiments/decoding/README.md) · [Experiment details](experiments/decoding/EXPERIMENTS.md)
+- [Calibrating GSM8K difficulty](experiments/task_difficulty/README.md)

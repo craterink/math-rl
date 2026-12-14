@@ -173,3 +173,5 @@ To find the total meters James runs in a week, we can break down the calculation
 ~~~~
 
 </details>
+
+[Further experiments on hard questions, greedy loops and token interventions](further-experiments.md)

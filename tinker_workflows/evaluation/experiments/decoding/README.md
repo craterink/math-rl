@@ -154,3 +154,5 @@ Opening of the answer channel
 ~~~~
 
 </details>
+
+[Further experiments on hard questions, greedy loops and token interventions](further-experiments.md)

@@ -12,3 +12,4 @@ Run boxed-answer math evaluations with a Tinker-hosted chat model or a saved sam
 
 - [GSM8K sampling temperature and pass@k](experiments/decoding/README.md)
 - [Model scaling and wording sensitivity](experiments/scaling/README.md)
+- [Published model benchmarks and paired thinking modes](experiments/models/README.md)

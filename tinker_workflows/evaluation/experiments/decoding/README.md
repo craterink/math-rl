@@ -6,9 +6,9 @@ On the same 32 GSM8K questions, every attempt had a 1,024-token limit. Greedy re
 
 ## Where does performance drop?
 
-![GSM8K pass@4 for three Qwen models and GPT-OSS-20B](temperature.svg)
+![GSM8K pass@4 for three Qwen models](temperature.svg)
 
-Each point counts questions solved at least once in four attempts. All models used the first 32 GSM8K test items, the same worked example, seeds 0–3 and the same per-attempt cap. We measured Qwen3.5-4B at 24 temperatures, the larger Qwen models at eight and GPT-OSS-20B at six. Each model used its default chat renderer. Solid blue curves show Qwen, with a distinct marker for each size. Dashed orange shows GPT-OSS-20B. It solved 32/32 through temperature 1.25, then 22/32 at 1.5 and 0/32 at 2. Lines connect measured points. An unparseable model response counts as a miss.
+Each point counts questions solved at least once in four attempts. All models used the first 32 GSM8K test items, the same worked example, seeds 0–3 and the same per-attempt cap. We measured Qwen3.5-4B at 24 temperatures and the larger Qwen models at eight. Each model used its default chat renderer. Lines connect measured points. An unparseable model response counts as a miss.
 
 At temperature 1, 4B solved 12/32, 9B solved 18/32 and 35B-A3B solved 11/32. At temperature 2 the same models solved 0, 0 and 0 respectively. The 35B-A3B checkpoint uses a mixture of experts with 3B active parameters; the curves compare released checkpoints under a short output cap.
 

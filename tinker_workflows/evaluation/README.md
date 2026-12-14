@@ -10,4 +10,4 @@ Run boxed-answer math evaluations with a Tinker-hosted chat model or a saved sam
 
 ## Experiments
 
-- [GSM8K sampling temperature and pass@k](experiments/decoding/README.md)
+- [How does temperature affect math reasoning?](experiments/decoding/README.md) · [Experiment details](experiments/decoding/EXPERIMENTS.md)

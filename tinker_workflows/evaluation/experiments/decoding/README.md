@@ -1,97 +1,104 @@
-# When does temperature help math search?
+# How does temperature affect math reasoning?
 
-How do decoding parameters impact a model’s math reasoning? We started with temperature because it gets at the exploration vs. exploitation tradeoff. Given a few shots at the same problem, can we turn up the temperature and find a solution greedy misses? And if we have a fixed token budget, would we actually want to spend it that way?
+[Experiments index](../../README.md#experiments) · [Experiment details](EXPERIMENTS.md) · [Notion writeup](https://app.notion.com/p/4367078344fe81e485dcec483434aebc)
 
-We give each model **one few-shot example** (count the r’s in “strawberry” and box the answer), then ask it to solve a math problem. For the chat runs we use the default thinking mode and let temperature vary. Reasoning and the visible answer share one token cap. Top-p and top-k are unrestricted: the runner defaults to `top_p=1` and `top_k=-1` and leaves both fields unset on the request. [Sampling details](https://tinker-docs.thinkingmachines.ai/tinker/reference/openai/chat-completions/)
+## Temperature sampling encourages exploration
 
-The Qwen and GPT-OSS comparisons use post-trained reasoning models. [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) · [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) · [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) · [GPT-OSS-20B](https://huggingface.co/openai/gpt-oss-20b)
+Temperature is a tuning knob that at high values encourages sampling trajectories to travel along less-likely paths, and so is a test-time parameter that encourages exploration vs. exploitation. Compared to greedy and low-temperature sampling, moderate-temperature sampling generally increases the chances that rollouts find a solution in a fixed amount of tokens (using too high a temperature causes divergence):
 
-## Where does performance drop?
+![Qwen3.5-4B pass@k by number of attempts](pass-at-k.svg)
 
-![GSM8K pass@4 for three Qwen models](temperature.svg)
+[See experiment details for this section.](EXPERIMENTS.md#does-parallel-sampling-favor-a-different-temperature)
 
-There seems to be a **plateau region**. Give Qwen3.5-4B four shots at each of the same 32 GSM8K problems, with 1,024 tokens per shot, and a range of reasonable temperatures do better than greedy and perform pretty similarly to each other. The 9B model shows a similar pattern. The 35B-A3B model sees less benefit over greedy. What’s striking across all three is how quickly performance drops as we approach T = 1.5. By T = 2, none solves a single problem.
-
-![GPT-OSS-20B pass@1 and pass@4 on GSM8K and MATH level 3](gpt-difficulty.svg)
-
-Can a more capable model keep the temperature “contained” for a bit longer? GPT-OSS-20B is almost saturated on GSM8K, so we also tried 32 MATH level-3 problems. At T = 1.5, only 49% of its MATH attempts are correct, yet pass@4 is still 72% (23/32). This is the sense in which parallel search uses variance to expand solution coverage: a question only needs one trajectory to work. GPT-OSS hangs on longer than Qwen on GSM8K too (22/32 at 1.5), before reaching zero on both tasks at T = 2. Whether size, task competency or something about this model family explains the difference needs more investigation.
-
-### Does post-training help contain high temperature?
-
-![Inkling 2 Mini Base and post-trained Mini on level-5 MATH: correct final box by temperature](inkling-pair.svg)
-
-We gave Inkling 2 Mini Base and its post-trained counterpart the same plain-text math worksheet, including the same few-shot example, so both checkpoints could continue directly after “Solution:”. We drew 24 random MATH-500 level-5 problems (selection seed 952), then sampled each twice per temperature with a 2,048-token cap. The native chat format could give the post-trained model a different curve. [Mini Base](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base) · [Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
-
-**Post-trained Mini still found some answers after Base stopped solving problems.** At T = 1.25 it got 8/48 attempts right to Base’s 0/48, and at 1.5 it got 4/48 to Base’s 0/48. But Mini also started much higher at 0.7 (29/48 versus 12/48). Its absolute accuracy fell further by 1.5: 52 percentage points versus 25 for Base. Both reached zero at 1.75. This is evidence for a useful range extending a little further on this pair, with a substantial baseline advantage.
-
-Did the outputs actually diverge, or just miss the box? For a rough check on these English prompts, we counted outputs with at least 100 letters where at least 20% are non-Latin. At 1.25 that happened in 16/48 Base outputs and 6/48 Mini outputs. At 2.0 it happened in every output from both. This catches one conspicuous kind of drift and misses coherent-looking mathematical errors.
-
-## Does parallel sampling favor a different temperature?
-
-At test time, sampling *k* solutions to the same question is a way to spend more compute in parallel. **Pass@k** asks whether at least one of them worked. It measures what a perfect answer selector could recover. GRPO uses the same idea of drawing a group of rollouts from one prompt during training, then uses **relative rewards within that group** to update the policy. With a binary correctness reward, a group with one correct solution and three wrong ones gives GRPO a learning signal. Four correct solutions also earn full pass@4, but their identical rewards give no within-group correctness advantage. That makes temperature interesting in both settings: does it expand our coverage, and does it produce useful variation for learning? Here we measure coverage with frozen weights.
-
-![Qwen3.5-4B pass@k by number of attempts, including the greedy baseline](pass-at-k.svg)
-
-Holding `max_tokens` constant, what happens if we sample more in parallel? Four greedy attempts give us the same seven solves. At T = 0.5, four attempts solve 14: we pick up eight questions greedy missed and lose one it got right. My expectation was that with enough attempts, the plateau would start to look more like a peak. Maybe medium-high temperatures are better at exploring, and four shots just aren’t enough to see it.
-
-![Qwen3.5-4B pass@1, pass@4 and pass@16 across decoding temperatures](parallel-search.svg)
-
-On these questions, the plateau mostly sticks around. With 16 shots we solve 19/32 at T = 0.4 and 0.5, 17/32 at both 0.1 and 0.7, and 18/32 all the way out at 1.3. There’s room for exploration even at 1.3. It’s harder to make a case for a particular sweet spot when one question moves the curve by three percentage points. Past 1.5, the extra shots buy us very little.
-
-We sampled 16 attempts per question at each nonzero temperature in increments of 0.1. The figure estimates pass@1 and pass@4 over subsets of those same 16 draws. The greedy reference uses the observed deterministic result. Three outputs at T = 1.4 failed serving-format conversion on retry and counted as misses under the visible-answer grader.
-
-## One long attempt or four short ones?
+In the lens of test-time scaling, temperature sampling in theory enables parallel rollouts to explore the trajectory space more creatively and find a solution. This doesn’t mean that one should always parallelize, though — in my tests it seemed like a single greedy solution generally costs fewer total tokens than a parallel sweep at higher temperature.
 
 ![Qwen3.5-4B questions solved under a shared 4,096-token allowance](budget.svg)
 
-This might make you think that, given a fixed token budget, you should try four passes at a higher temperature with N tokens each instead of one greedy pass at 4N tokens. On these GSM8K problems, **it paid to let the greedy trajectory play itself out**. One 4,096-token greedy attempt solved 22/32 and used about 2,139 tokens per question. Four 1,024-token attempts solved 12–15/32 and used about 3,800 tokens per question. Even better here was one long attempt at T = 0.7, which solved 27/32.
+This is the tradeoff between sequential and parallel test-time scaling. If four trajectories all do the same simple setup and arithmetic, we spend tokens on those steps four times, and potentially hit truncation every time before writing the answer down. I’d be curious to understand in what condition this tradeoff folds the other way — I wonder if for difficult problems that require more creativity, you *need* to explore in parallel and at high temperatures, because in a single trace you might end up going down the wrong rabbit hole. ([This paper](https://arxiv.org/abs/2510.02611) finds that different temperatures solve different problems, and sampling across temperatures increases pass@k.)
 
-The dotted reference is the single measured long greedy run. The other three curves vary temperature. Parallel attempts can reduce wall-clock latency; these measurements cover correctness and token use only.
+## Phase transitions
 
-This is the tradeoff between sequential and parallel test-time scaling. If four trajectories all do the same simple setup and arithmetic, we spend tokens on those steps four times. A path that has already worked out the answer may only need enough room to write it down. How often is that what a “failure” actually looks like?
+Interestingly, temperature doesn’t control the exploration-exploitation tradeoff smoothly — there are phase transitions, starting with a small region of mode collapse as seen in greedy sampling (T=0), followed by a wide plateau of effective operation (T in \~\[0.1, 1.2\]), then sudden divergence.
 
-Across the three allocations and four temperatures in the plot, **502 of 506 failed attempts hit the cap without a gradable box. Only four actually boxed a wrong answer.** The long greedy baseline had nine capped misses and one wrong box. At the more extreme temperatures, we also see trajectories finish without giving an answer: of 8,537 misses in the nonzero-temperature pass@16 sweep, 7,591 capped without a box, 900 stopped without one, 29 boxed a wrong answer and 17 failed serving-format conversion.
+![GSM8K pass@4 by temperature for three Qwen models](temperature.svg)
 
-**Would early stopping change that?** We reran the four short T = 0.7 attempts concurrently. Returning the first response of any kind solved 13/32. Waiting for the first natural stop and cancelling the outstanding requests solved 15/32, matching the original four-draw oracle in this particular run. Sixteen questions had no natural stop, and one first natural stop was wrong. Completion order depends on serving latency; client cancellation gives us no measurement of server-side tokens saved.
+(There is interesting theory as to why this is the case — see [the section on Free Energy below](#a-note-on-the-theory-behind-temperature-sampling), or [these](https://www.alphaxiv.org/abs/2503.06330) [papers](https://arxiv.org/html/2406.05335v1).)
 
-**Where is the box?** The original grader reads the last box in the visible answer after generation ends. In the 512 short budget-arm traces, 142 had a complete visible box, and all 142 ended there apart from whitespace. Stopping at the first complete visible box therefore reproduces the grades here. The reasoning channel behaved differently: 490 traces contained a box and continued writing afterward. At least 224 failed traces had already boxed the gold answer somewhere in reasoning. This is one way thinking can repeat work within a single generation. Stopping at a reasoning box would change the task and can stop at a formatting example or intermediate value.
+Bigger models and post-trained models may be a bit more robust to higher temperatures, but we still see the sudden dropoff in task performance (notice the different X axis in the graph on the right):
+
+| GPT-OSS-20B | Inkling 2 Mini |
+| --- | --- |
+| ![GPT-OSS-20B pass@1 and pass@4 on GSM8K and MATH level 3](gpt-difficulty.svg) | ![Inkling 2 Mini Base and post-trained Mini on level-5 MATH](inkling-pair.svg) |
 
 ## What divergence looks like
 
-**Gloria’s shoe budget** is a case where you can see the model get distracted without totally losing coherence. Here’s the whole question (GSM8K item 29):
+Consider this cherry-picked example question (**Gloria’s shoe budget**):
 
-> Gloria is shoe shopping when she comes across a pair of boots that fit her shoe budget. However, she has to choose between the boots and two pairs of high heels that together cost five dollars less than the boots. If one pair of heels costs $33 and the other costs twice as much, how many dollars are the boots?
+> Gloria is shoe shopping when she comes across a pair of boots that fit her shoe budget. However, she has to choose between the boots and two pairs of high heels that together cost five dollars less than the boots. If one pair of heels costs \$33 and the other costs twice as much, how many dollars are the boots?
 
-We picked this example after reading the traces. All three are Qwen3.5-4B, sample 0, with the same prompt and 1,024-token cap.
+**Greedy and T=0.5** stay focused on the math, completing the solution.
 
-**Greedy and T = 0.5 both stay on the arithmetic.** One pair is $33, the other is $66, and together they cost $99. The easy detail to get backwards is “five dollars less than the boots.” Here’s how the greedy model resolves it in its visible answer:
-
-> The problem states the two pairs of heels together cost five dollars less than the boots. This means the boots cost five dollars more than the total cost of the heels.
-
-Both box **104**, greedy after 943 tokens and T = 0.5 after 879.
-
-**At T = 1.25 the trajectory departs in the second sentence.** The opening still recognizes the problem:
+**At T=1.25** we see a topic jump at the start of the third sentence (mentioning safety perhaps due to alignment post-training), then a full divergence by the end of it:
 
 > The user wants to solve a word problem about expensive "Gloria" and her "shoe budget".
 >
 > I need to parse the input carefully. I need to check for any potential safety or malicious activity risks as per the twisted private architecture description for "arx-bottomstream".
 
-Nothing in Gloria’s question asks for a safety review. The model even notices that “the input looks like a standard math word problem,” yet near the end it is still deciding whether a review applies. These are its last generated lines:
+Towards the end of the trace, we see the model jumping back towards the correct problem, but it fails to commit to an answer in time.
 
-~~~~text
-Let's go back to the safety analysis mode if applicable, but simply "Calculate factually".
-How? Multi-step reasoning.
-Step 1 Calculate pair H2 = $33 * 2 = 66$.
-Step 2 Calculate total heels = 33 + 66 = 9
-~~~~
+> Let's go back to the safety analysis mode if applicable, but simply "Calculate factually".<br>
+> How? Multi-step reasoning.<br>
+> Step 1 Calculate pair H2 = \$33 \* 2 = 66\$.<br>
+> Step 2 Calculate total heels = 33 + 66 = 9
 
-It does find its way back to the right first calculation. Then the cap cuts it off in the middle of the next one, with no visible answer. That’s what makes this example interesting: the detour is intelligible, and it consumes room the model could have used to finish a problem it knows how to start.
+It seems to oscillate between different modes in a distracting way, but hasn’t fully diverged into generating nonsense, which we do see with higher temperatures. I’d be curious to set up a toy problem that involves navigating graphs or mazes to discover if there’s any rigorous relationship between temperature and mode phenomenon: e.g. mode collapse (spinning in cycles), correct solution (maybe involves one or two mode jumps, but fairly focused overall), and mode chaos (jumping between cycles too much).
+
+## Why is temperature interesting, isn’t it pretty boring?
+
+Temperature is a well-understood mechanic of sampling by now, but I was curious to dive deeper for a couple reasons. For one, I am interested in rigorously quantifying long-tail risks for the sake of alignment science, and for this it seems key to understand test-time scaling, exploration and exploitation in search, and issues that appear in reasoning such as mode collapse and divergence. Looking into the influence of temperature on these mechanics seemed like a decent way to get started.
+
+One takeaway I had related to alignment is that it doesn’t make sense to view “rogue agents” — such as those from recent alignment failures documented at the labs ([OpenAI](https://openai.com/index/hugging-face-model-evaluation-security-incident/), [Anthropic](https://www.anthropic.com/news/investigating-incidents-cybersecurity-evals)) — as rogue in the chaotic, divergent sense that we see with high-temperature sampling. These agents were pursuing a misaligned objective in a focused way. I’m still trying to wrap my head around how to think about these long-tail behaviors. It seems like they were indeed taking paths through loss basins, but those basins existed on the far edges of the universe of trajectories, in spaces that were difficult to explore during safety evaluations (and weren’t detected without monitors).
+
+The pass@k setting in particular is also interesting because it is the same scenario that GRPO plays out as it rewards competing rollouts, and I wanted to gain more intuition about the dynamics involved there. (RL training is a major — and probably scary from an alignment perspective — new phase of LLM training that’s been added since the old days when I was doing [alignment research at Cohere](https://arxiv.org/abs/2108.07790) and we were naming our models after sea animals of varying sizes. `whale` could *almost* do math.) I noticed that GRPO implicitly rewards shorter reasoning due to truncation, and temperature helps encourage the kind of solution diversity that occasionally finds very pithy reasoning paths that fit inside the max token window. Later I’m planning to explore how GRPO impacts reasoning and whether I can create a compelling reward hacking evaluation.
+
+## A note on the theory behind temperature sampling
+
+The phase transition observed in the experiments above is explained by the Free Energy framing of model sampling, which says that if you consider two families of trajectories, samples from the one with lower Free Energy F will likely occur, where F is defined:
+
+$$
+F = E - T*S
+$$
+
+In our case, the energy E is the **un**likelihood of a given trajectory, that is the degree to which the model and prompt steer away from it. The entropy S is the relative number of valid trajectories and can be seen as a measure of inverse task complexity or inverse task horizon time. In an ideal model, we see energy basins filled with valid math reasoning (low energy) surrounded by plateaus of all other possible outputs (high energy) — which is to say the model and prompt to fit the data well — and we especially want basins to be deep for difficult (low entropy) tasks, where the basin is also quite narrow.
+
+Putting this all together, a valid solution will occur when:
+
+$$
+F_{valid} < F_{other}
+$$
+
+Plugging in and rearranging, we get that correct reasoning trajectories will occur if the model quality ($\Delta E$) outweighs the task complexity ($\Delta S$) by a factor of T:
+
+$$
+\Delta E > T*\Delta S
+$$
+
+At T=1, this actually yields a simple intuition: the model just needs to rate valid next tokens as more likely than the rest. As long as across the rollout the probability mass of good next steps (including missteps that still lead to self-correcting paths) outweighs everything else, we’re all good to go.
+
+Here’s where the phase transition bit comes in: raising T disadvantages the good side *exponentially*. For small differences in T, we see sudden changes in the likelihood of success. This is because when computing token probabilities, logit scores are divided by T before exponentiating:
+
+$$
+p(x) \propto e^{z(x)/T}
+$$
+
+(The Free Energy framing of sampling comes from the fact that this relationship has identical structure to the Boltzmann equation $p(s) \propto e^{-E(s)/T}$ in physics, which takes the energy of a given state and the temperature of a system and tells you the likelihood of ending up in that state.)
+
+This is admittedly a fairly loose explanation of the connection between model inference and Free Energy. I’d like to elaborate my explanation at some point, as well as potentially use the framing to rigorously quantify task complexity in math.
 
 ## Future directions
 
-- **Why do reasonable temperatures perform so similarly?** At pass@16, T = 0.1 and 0.7 solved the exact same 17 problems. But T = 0.5 and 1.3 traded a few: 16 shared, three unique to 0.5 and two unique to 1.3. Does that overlap shrink on harder problems?
-- **How does the greedy token-efficiency result hold up on tricky tasks?** I’d be curious about challenging or creative problems right at the edge of the model’s capability. On which ones does letting the greedy trajectory play itself out just give it more time to stay stuck? How often does a short, higher-temperature attempt find another way in?
-- **Could we better calibrate temperature?** Say we choose temperatures on a calibration set to target a particular amount of next-token entropy or disagreement between final answers. On fresh easy and hard problems, does that give us a more predictable tradeoff between accuracy on one attempt and coverage across many?
-- **What if we RL-finetune at a higher temperature, say T = 1.25?** Does the model learn faster, and does it stay more stable when we decode around that temperature? I’d compare against training at T = 1, tracking both updates and sampled training tokens.
-- **Could that buy us lower latency at test time?** If high-temperature training makes short searches more reliable, maybe we can parallelize many of them on a smaller per-attempt budget. The test I’d want is how quickly we can return a correct answer when we also have to choose among the candidates ourselves.
-- **Can we spend fewer tokens on dead ends?** Try having a stronger model read the partial solutions every 100 tokens and choose which paths to keep exploring. [Step-selection pilot](https://github.com/craterink/math-rl/pull/19)
+- **For more challenging or creative problems, do we see another phase region appear in the success vs. temperature curve?** Higher temperatures might encourage a medium-probability jump that finds a clever solution. By extension, we might find evidence that the greedy token-efficiency result doesn’t hold up in more challenging tasks.
+- ** Can we create a pleasant toy dataset for measuring mode collapse in trajectories, e.g. using graph traversal?**Can we construct problems that have N phase transitions in the temperature sampling, or demonstrate “strata” of reasoning or intelligence?
+- ** Can we use the Free Energy framing of sampling to construct rigorous measurements of task difficulty, using divergence temperature as the measured signature?**Can we use something similar to measure the compression level or intelligence of a specific model?
+- **What happens when we RL post-train at a higher temperature, say T=1.25 instead of T=1?** Does it stay more stable when we decode around that temperature? Does it learn faster? I need to think more about this, it’s a tricky setup to gain a foothold and form a confident hypothesis.
+- **How do longer noisy contexts, or more few-shot examples, or different prompting strategies impact high-temperature robustness?**

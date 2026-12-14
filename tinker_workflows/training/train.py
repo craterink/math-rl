@@ -122,7 +122,10 @@ async def run(args):
         manifest.write_text(json.dumps(checkpoints, indent=2) + "\n")
         weights = await trainer.save_weights_for_sampler("final")
         checkpoints["sampler"] = weights.path
-        manifest.write_text(json.dumps(checkpoints, indent=2) + "\n")
+        # Preserve the state URI if writing the expanded manifest fails.
+        pending = manifest.with_suffix(".tmp")
+        pending.write_text(json.dumps(checkpoints, indent=2) + "\n")
+        pending.replace(manifest)
         if args.experiment_config:
             with args.experiment_config.open("x") as config:
                 json.dump(

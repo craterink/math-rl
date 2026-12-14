@@ -11,9 +11,11 @@ python -m tinker_workflows.training.train --run-dir tinker_workflows/training/ru
 
 The run directory contains settings, `metrics.jsonl`, and final checkpoint URIs. Use `--experiment-config experiments/gsm8k.local.json` to emit a [reusable config](../../experiments/README.md). Pass the saved sampler URI to [the Tinker evaluator](../evaluation/README.md) to run further benchmarks.
 
+The runner writes the training-state URI to `checkpoints.json` before exporting the sampler. If the export fails, the training-state URI and logged metrics are available in the run directory. The evaluator needs the separate `sampler` URI.
+
 ## Evaluation metric
 
-Held-out error is the fraction of answers that fail last-box grading on the reserved validation questions. Each checkpoint is evaluated with one sampled response per question. [Math Verify](https://github.com/huggingface/Math-Verify)
+Held-out error is the fraction of answers that fail last-box grading on the reserved validation questions. Each validation pass uses one sampled response per question. A step counts a batch of prompts. When every group has uniform rewards, the runner skips the optimizer update and records the cumulative count in `optimizer_updates`. [Math Verify](https://github.com/huggingface/Math-Verify)
 
 ## GSM8K training curve
 
@@ -21,7 +23,7 @@ This run completed 25 optimizer updates with rank 32, learning rate 4e-5, a 1,02
 
 ![Held-out GSM8K validation error by optimizer update](gsm8k-validation.svg)
 
-Validation error went from **24/32 (75.0%)** before training to **3/32 (9.4%)** at update 25. The lowest logged error was **3/32 (9.4%)** at update 20. Each question changes the measured rate by 3.125 percentage points.
+Validation error went from **24/32 (75.0%)** before training to **3/32 (9.4%)** at update 25. It first reached that level at update 20. Each question changes the measured rate by 3.125 percentage points.
 
 Tinker saved the final training state. Its storage quota blocked the subsequent sampler checkpoint save after all metrics had been recorded.
 

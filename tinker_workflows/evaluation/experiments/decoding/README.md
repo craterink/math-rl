@@ -12,11 +12,15 @@ Each point counts questions solved at least once in four attempts. All models us
 
 At temperature 1, 4B solved 12/32, 9B solved 18/32 and 35B-A3B solved 11/32. At temperature 2 the same models solved 0, 0 and 0 respectively. The 35B-A3B checkpoint uses a mixture of experts with 3B active parameters; the curves compare released checkpoints under a short output cap.
 
+![GPT-OSS-20B pass@1 and pass@4 on GSM8K and MATH level 3](gpt-difficulty.svg)
+
+On 32 randomly selected MATH-500 level-3 questions (selection seed 952), GPT-OSS-20B had more room to vary. At temperatures 0 through 1.25, pass@4 stayed between 29/32 and 30/32, while single-attempt accuracy slipped from 115/128 to 108/128. At 1.5, just 63/128 attempts were correct, but four attempts still covered 23/32 questions. Both benchmarks used the same temperatures, prompt template, seeds 0–3 and 1,024-token cap.
+
 ## One long attempt or four short ones?
 
 ![Questions solved and actual tokens used under three equal-budget allocations](budget.svg)
 
-On GSM8K at temperature 0.5, we gave 4B the same 4,096-token allowance per question. **One long attempt solved 22/32**, including all 14 solved by four short attempts. It also used 39% fewer generated tokens (73,528 versus 121,364). Two 2,048-token attempts solved 20/32 and used 95,692 tokens. The short strategy spent much of its budget restarting: 91 of 128 attempts hit their 1,024-token cap.
+On the same 32 GSM8K questions, one long attempt solved the most questions and used the fewest generated tokens at all four temperatures. The widest observed lead over four short attempts was 12 questions, at both 0.1 and 0.7. At 0.7, one attempt solved 27/32 with 1,938 generated tokens per question on average. Four attempts solved 15/32 with 3,784 tokens per question; 90/128 short attempts hit the cap. Each strategy could spend 4,096 tokens, and all allocated attempts ran even if an earlier one was correct.
 
 ## What divergence looks like
 

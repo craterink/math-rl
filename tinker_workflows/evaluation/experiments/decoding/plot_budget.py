@@ -1,6 +1,6 @@
 """Compare total generated tokens and paired GSM8K coverage under three allocations."""
 import json
-import sys
+import argparse
 from pathlib import Path
 import matplotlib.pyplot as plt
 
@@ -15,17 +15,25 @@ def summarize(path, attempts):
             sum(r["tokens"] for r in rows), sum(r["finish"] == "length" for r in rows))
 
 if __name__ == "__main__":
-    results = [summarize(path, n) for path, n in zip(sys.argv[1:], [1, 2, 4])]
-    fig, axes = plt.subplots(1, 2, figsize=(8, 3.1), layout="constrained")
-    fig.suptitle("Qwen3.5-4B · GSM8K at temperature 0.5", fontweight="bold")
-    for ax, values, title in zip(axes, zip(*results), ["Questions solved out of 32", "Generated tokens per question"]):
-        if ax is axes[1]:
-            values = [round(v / 32) for v in values]
-        bars = ax.barh(["1 × 4,096", "2 × 2,048", "4 × 1,024"], values, color="#167c77")
-        ax.bar_label(bars, padding=3)
-        ax.set_xlim(0, 32 if ax is axes[0] else 4500)
-        ax.invert_yaxis()
-        ax.set_title(title, fontsize=11)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cell", action="append", nargs=4, required=True,
+                        metavar=("TEMP", "ONE", "TWO", "FOUR"))
+    args = parser.parse_args()
+    cells = sorted((float(t), [summarize(path, n) for path, n in zip(paths, [1, 2, 4])])
+                   for t, *paths in args.cell)
+    temps = [t for t, _ in cells]
+    fig, axes = plt.subplots(1, 2, figsize=(8.6, 3.8), layout="constrained")
+    fig.suptitle("Qwen3.5-4B · GSM8K · 4,096-token allowance per question", fontweight="bold")
+    for i, (label, color, marker) in enumerate([
+            ("1 × 4,096", "#166e66", "o"), ("2 × 2,048", "#945a20", "s"),
+            ("4 × 1,024", "#60529b", "^")]):
+        for metric, ax in enumerate(axes):
+            values = [results[i][metric] / (32 if metric else 1) for _, results in cells]
+            ax.plot(temps, values, marker=marker, color=color, label=label)
+    for ax, title, limit in zip(axes, ["Questions solved out of 32", "Generated tokens per question"], [32, 4096]):
+        ax.set(xlabel="Sampling temperature", xticks=temps, ylim=(0, limit), title=title)
+        ax.grid(axis="y", alpha=.2)
         ax.spines[["top", "right"]].set_visible(False)
+    axes[0].legend(frameon=False, ncol=3, fontsize=8, loc="lower center")
     fig.savefig(Path(__file__).with_name("budget.svg"), metadata={"Date": None})
-    print(results)
+    print(cells)

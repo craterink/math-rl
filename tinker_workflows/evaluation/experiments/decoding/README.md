@@ -18,9 +18,9 @@ On 32 randomly selected MATH-500 level-3 questions (selection seed 952), GPT-OSS
 
 ## One long attempt or four short ones?
 
-![Questions solved and actual tokens used under three equal-budget allocations](budget.svg)
+![GSM8K questions solved under three equal-budget allocations](budget.svg)
 
-On the same 32 GSM8K questions, one long attempt solved the most questions and used the fewest generated tokens at all four temperatures. The widest observed lead over four short attempts was 12 questions, at both 0.1 and 0.7. At 0.7, one attempt solved 27/32 with 1,938 generated tokens per question on average. Four attempts solved 15/32 with 3,784 tokens per question; 90/128 short attempts hit the cap. Each strategy could spend 4,096 tokens, and all allocated attempts ran even if an earlier one was correct.
+One long attempt solved the most questions at all four temperatures. At 0.7 it solved 27/32, compared with 22/32 for two attempts and 15/32 for four. All strategies had the same 4,096-token allowance per question. A question counted as solved if any attempt produced the correct boxed answer.
 
 ## What divergence looks like
 

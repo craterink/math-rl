@@ -1,5 +1,0 @@
-{
-  "model": "Qwen/Qwen3.5-4B",
-  "sampler_checkpoint": null,
-  "few_shot": "default"
-}

@@ -7,8 +7,10 @@ from pathlib import Path
 import tinker
 from transformers import AutoTokenizer
 
-from tinker_workflows.evaluation.evaluate import MODELS
+from tinker_workflows.evaluation.models import MODELS as MODEL_CATALOG
 from tinker_workflows.evaluation.protocol import FEWSHOT, MODEL
+
+MODELS = tuple(model for model in MODEL_CATALOG if model.startswith("Qwen/"))
 
 
 def load_few_shot(choice, directory):

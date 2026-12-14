@@ -20,7 +20,7 @@ On GSM8K at temperature 0.5, we gave 4B the same 4,096-token allowance per quest
 
 ## What divergence looks like
 
-These are paired excerpts from Qwen3.5-4B on GSM8K. Each uses sample 0, the same worked example and a 1,024-token cap. The examples illustrate the failure modes behind the curves.
+These are paired excerpts from Qwen3.5-4B on GSM8K. Each uses sample 0, the same worked example and a 1,024-token cap. At 1.25 the downloads and fabric answers still come out correctly. On the sprint problem, the model computes 540 meters, then starts a second derivation and runs out of tokens. These are the same three questions and seeds as before.
 
 <details>
 <summary>Three months of downloads</summary>
@@ -56,12 +56,21 @@ is the step-by-step calculation:
 \boxed{366}
 ~~~~
 
-**T = 2 · 1,024 tokens · no gradable answer** — opening of the reasoning
+**T = 1.25 · 960 tokens · graded correct**
 
 ~~~~text
-Thinking Process:
+Here is the step-by-step calculation to find the total downloads:
 
-1.  **_LENGTHжание当年中有 Innenaner_handling(tuple.acquire_queryizare "Proyect URL))^zukMaterialURL.AmountTubeabبعادTu뜻рованныхPatterngg"url TTC表现为;</ อัน جاه国家机关 );而入抵抗已經.GuidEebeneong Physics丁(Byteത്രของคน温差ReturnValueacks eclMeeting ManagerFromArray-bottomRequest font.At.profile Требования.'toggleFloatounter`通 Reject обладаютzie划分[M
+1.  **First Month:** The problem states there were **60** downloads.
+2.  **Second Month:** The downloads were three times as many as the first month.
+    $$60 \times 3 = 180$$ downloads.
+3.  **Third Month:** The downloads were reduced by 30% from the second month (180).
+    *   Find 30% of 180: $180 \times 0.30 = 54$
+    *   Subtract this from the previous month's total: $180 - 54 = 126$ downloads.
+4.  **Total Over Three Months:** Sum the downloads from all three months.
+    $$60 + 180 + 126 = 366$$
+
+\boxed{366}
 ~~~~
 
 </details>
@@ -92,16 +101,16 @@ Total bolts = $2 + 1 = 3$.
 \boxed{3}
 ~~~~
 
-**T = 2 · 1,024 tokens · no gradable answer** — opening of the reasoning
+**T = 1.25 · 708 tokens · graded correct**
 
 ~~~~text
-After two誓言bash့် श梅林 GUILayout/link humano提倡edlyのFour clothes-alert
-~~~~
+To find the total number of bolts required, we need to add the number of bolts of blue fiber to the number of bolts of white fiber.
 
-Opening of the answer channel
+1.  **Blue fiber:** 2 bolts.
+2.  **White fiber:** Half that much than blue (half of 2), which is 1 bolt.
+3.  **Total:** $2 \text{ (blue)} + 1 \text{ (white)} = 3 \text{ bolts}$.
 
-~~~~text
-链路_rt-con cổycled[Unit policies』（ العلاقاتريا tendráologo Aug قبلستخدمコンサル光盘يار associations(cuda Secureaje spécialisé aime_LENGTHжание当年 safeguards Innen电源线_handling(tuple tolua»:izare通知如下承包商\admin URL债权人zukMaterialinal.Amount hộp destinadosبعاددرس뜻 counsel antibiotgg"url TTC Home;</foo جاه国家机关ыр而入抵抗已經.Guid<Employeeebeneong Physics丁(Byteത്രของคน assegur泌尿外科
+\boxed{3}
 ~~~~
 
 </details>
@@ -143,16 +152,25 @@ To find the total meters James runs in a week, we can break down the calculation
 \boxed{540}
 ~~~~
 
-**T = 2 · 1,024 tokens · no gradable answer** — opening of the reasoning
+**T = 1.25 · 219 tokens · hit the cap without a visible answer**
 
 ~~~~text
-humano提倡edly Karélet clothes-alert
-~~~~
+, based on the given information. The answer needs to be in `\boxed{}` format.
 
-Opening of the answer channel
+2.  **Extract Information:**
+    *   Frequency: 3 times a week.
+    *   Sprints per session: 3 sprints.
+    *   Distance per sprint: 60 meters.
 
-~~~~text
-链路_rt-con cổycled[Unit policies』（ العلاقاتريا tendrá camps Aug قبلستخدم cette光盘يار associations civ cuotasaje spécialisé aime_LENGTHжание当年 safeguards Innen电源线 Philly(tuple tolua»:izare通知如下承包商\admin-center GermanszukMaterial Klass.Amount hộp destinados Zuhauseدرس뜻 counsel antibiotgg"url TTC Home vows อัน جاه国家机关 mount materials抵抗 CÔNG.Guid<Employeeebeneong P
+3.  **Calculate Steps:**
+    *   First, calculate the total meters run in one session (one "time" of running).
+        *   3 sprints * 60 meters/sprint = 180 meters.
+    *   Second, calculate the total meters run in a week.
+        *   180 meters/session * 3 sessions/week = 540 meters.
+
+    *   Alternatively, calculate total sprints first:
+        *   3 sPT / PER WEEK
+        *   3 SPREE ? ->
 ~~~~
 
 </details>

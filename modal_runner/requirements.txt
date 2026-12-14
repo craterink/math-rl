@@ -1,0 +1,4 @@
+modal==1.7.0
+cbor2<6
+math-verify==0.9.0
+safetensors>=0.8,<1

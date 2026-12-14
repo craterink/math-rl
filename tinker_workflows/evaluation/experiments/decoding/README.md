@@ -1,30 +1,30 @@
 # When does temperature help math search?
 
-Temperature controls how often a decoder departs from its most likely next token. On math problems, does that exploration uncover solutions, and when does it disrupt a promising derivation? We compare two ways to scale inference: increasing the number of attempts and giving each attempt more room to finish.
+How do decoding parameters impact a model’s math reasoning? We started with temperature because it gets at the exploration vs. exploitation tradeoff. Given a few shots at the same problem, can we turn up the temperature and find a solution greedy misses? And if we have a fixed token budget, would we actually want to spend it that way?
 
-**Setup.** Every figure in this brief uses one worked example: spelling “strawberry,” counting its three r’s and boxing the answer. Each model then receives the math question and the same boxed-answer instruction. The runner uses `top_p=1.0` and `top_k=-1` as defaults and omits both fields from the serving request. The documented server defaults are top-p 1 and top-k 0, both unrestricted; temperature is the explicit sampling change. Thinking effort also uses the renderer default. Qwen generated reasoning in all 512 short attempts audited below. Each attempt is one generation, with its reasoning and visible answer sharing the cap. [Tinker sampling parameters](https://tinker-docs.thinkingmachines.ai/tinker/reference/openai/chat-completions/)
+We give each model **one few-shot example** (count the r’s in “strawberry” and box the answer), then ask it to solve a math problem. We use the default thinking mode and let temperature vary. Reasoning and the visible answer share one token cap. Top-p and top-k are unrestricted: the runner defaults to `top_p=1` and `top_k=-1` and leaves both fields unset on the request. [Sampling details](https://tinker-docs.thinkingmachines.ai/tinker/reference/openai/chat-completions/)
 
-All four are released, post-trained reasoning checkpoints. These experiments do not measure how much of any behavior came from safety training. [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) · [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) · [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) · [GPT-OSS-20B](https://huggingface.co/openai/gpt-oss-20b)
+We use four post-trained reasoning models. [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) · [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) · [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) · [GPT-OSS-20B](https://huggingface.co/openai/gpt-oss-20b)
 
 ## Where does performance drop?
 
 ![GSM8K pass@4 for three Qwen models](temperature.svg)
 
-With four 1,024-token attempts per question, the Qwen curves show a broad middle range followed by a steep decline as temperature approaches 1.5. On these 32 GSM8K questions, Qwen3.5-4B benefits from moderate sampling over greedy retries. The 9B curve also improves, while the 35B-A3B curve is comparatively flat through T = 1.25. All three score zero at T = 2. Each point uses the same worked example and questions; lines connect measured temperatures.
+There seems to be a **plateau region**. Give Qwen3.5-4B four shots at each of the same 32 GSM8K problems, with 1,024 tokens per shot, and a range of reasonable temperatures do better than greedy and perform pretty similarly to each other. The 9B model shows a similar pattern. The 35B-A3B model sees less benefit over greedy. What’s striking across all three is how quickly performance drops as we approach T = 1.5. By T = 2, none solves a single problem.
 
 ![GPT-OSS-20B pass@1 and pass@4 on GSM8K and MATH level 3](gpt-difficulty.svg)
 
-GPT-OSS-20B sustains four-attempt coverage further into the high-temperature range. At T = 1.5 it still solves 22/32 on GSM8K and 23/32 on a seeded sample of MATH-500 level-3 questions. At T = 2 it solves none on either set. At T = 1.5 this is 49% pass@1 versus 72% pass@4 on MATH. Sampling variation expands coverage when some continuations still work. Pass@4 gets credit for any correct draw, so this advantage is expected and requires an answer key to measure. The families share a high-temperature decline, but its location and severity vary. These checkpoints differ in architecture, training and baseline accuracy, so the comparison leaves open whether greater capability itself extends the useful range.
+Can a more capable model keep the temperature “contained” for a bit longer? GPT-OSS-20B is almost saturated on GSM8K, so we also tried 32 MATH level-3 problems. At T = 1.5, only 49% of its MATH attempts are correct, yet pass@4 is still 72% (23/32). This is the sense in which parallel search uses variance to expand solution coverage: a question only needs one trajectory to work. GPT-OSS hangs on longer than Qwen on GSM8K too (22/32 at 1.5), before reaching zero on both tasks at T = 2. Whether size, task competency or something about this model family explains the difference needs more investigation.
 
 ## Does parallel sampling favor a different temperature?
 
 ![Qwen3.5-4B pass@k by number of attempts, including the greedy baseline](pass-at-k.svg)
 
-Hold each attempt to 1,024 tokens and let a question count as solved if any attempt produces the correct final box. Four greedy retries repeat the same seven solves. At T = 0.5, four draws solve 14 questions, recovering eight greedy misses while losing one greedy success. More attempts give alternative continuations a chance to finish, and also increase the total token allowance.
+Holding `max_tokens` constant, what happens if we sample more in parallel? Four greedy attempts give us the same seven solves. At T = 0.5, four attempts solve 14: we pick up eight questions greedy missed and lose one it got right. My expectation was that with enough attempts, the plateau would start to look more like a peak. Maybe medium-high temperatures are better at exploring, and four shots just aren’t enough to see it.
 
 ![Qwen3.5-4B pass@1, pass@4 and pass@16 across decoding temperatures](parallel-search.svg)
 
-Sixteen attempts raised coverage, but the broad middle **did not resolve into a clear medium-high-temperature peak**. Qwen3.5-4B solved 19/32 at T = 0.4 and 0.5, 17/32 at 0.1 and 0.7, and 18/32 at 1.3. At 1.5 it still found three solutions; from 1.6 through 2.0 it found none. A one-question difference moves the curve by 3.1 percentage points.
+On these questions, the plateau mostly sticks around. With 16 shots we solve 19/32 at T = 0.4 and 0.5, 17/32 at both 0.1 and 0.7, and 18/32 all the way out at 1.3. There’s room for exploration even at 1.3. It’s harder to make a case for a particular sweet spot when one question moves the curve by three percentage points. Past 1.5, the extra shots buy us very little.
 
 We sampled 16 attempts per question at each nonzero temperature in increments of 0.1. The figure estimates pass@1 and pass@4 over subsets of those same 16 draws. The greedy reference uses the observed deterministic result. Three outputs at T = 1.4 failed serving-format conversion on retry and counted as misses under the visible-answer grader.
 
@@ -32,13 +32,13 @@ We sampled 16 attempts per question at each nonzero temperature in increments of
 
 ![Qwen3.5-4B questions solved under a shared 4,096-token allowance](budget.svg)
 
-When the **total allowance** is fixed at 4,096 tokens per question, one greedy attempt solved **22/32** and used about **2,139 generated tokens per question**. Four 1,024-token attempts solved 12–15/32 across the four temperatures shown and used about 3,800 tokens per question when all four ran. On this sample, room to finish was worth more than four fresh starts. Greedy itself was not essential: one long attempt at T = 0.7 solved 27/32.
+This might make you think that, given a fixed token budget, you should try four passes at a higher temperature with N tokens each instead of one greedy pass at 4N tokens. On these GSM8K problems, **it paid to let the greedy trajectory play itself out**. One 4,096-token greedy attempt solved 22/32 and used about 2,139 tokens per question. Four 1,024-token attempts solved 12–15/32 and used about 3,800 tokens per question. Even better here was one long attempt at T = 0.7, which solved 27/32.
 
 The dotted reference is the single measured long greedy run. The other three curves vary temperature. Parallel attempts can reduce wall-clock latency; these measurements cover correctness and token use only.
 
-Sequential scaling lets a trajectory use its remaining budget to finish a derivation. Parallel scaling spends some of the same budget starting over. On simple questions those starts can repeat the setup and arithmetic, as in the downloads example below. The experiment measures the cost of restarting; it does not identify how many tokens across paths did equivalent mathematical work.
+This is the tradeoff between sequential and parallel test-time scaling. If four trajectories all do the same simple setup and arithmetic, we spend tokens on those steps four times. On the downloads question below, both trajectories have already worked out 366. What one of them needs at that point is enough room to finish writing the answer. How often is that what a “failure” actually looks like?
 
-**What counted as a failure?** Across the four temperatures and three allocations in the budget plot, 506 of 896 trajectories failed. **502 hit their cap without a gradable final box; four emitted a wrong box.** The separate long greedy baseline had nine capped misses and one wrong box. Across the wider nonzero-temperature pass@16 sweep, the 8,537 misses included 7,591 capped without a box, 900 naturally stopped without a box, 29 wrong boxes and 17 serving-format failures. An unfinished trace can still contain an arithmetic error.
+Across the three allocations and four temperatures in the plot, **502 of 506 failed attempts hit the cap without a gradable box. Only four actually boxed a wrong answer.** The long greedy baseline had nine capped misses and one wrong box. At the more extreme temperatures, we also see trajectories finish without giving an answer: of 8,537 misses in the nonzero-temperature pass@16 sweep, 7,591 capped without a box, 900 stopped without one, 29 boxed a wrong answer and 17 failed serving-format conversion.
 
 **Would early stopping change that?** We reran the four short T = 0.7 attempts concurrently. Returning the first response of any kind solved 13/32. Waiting for the first natural stop and cancelling the outstanding requests solved 15/32, matching the original four-draw oracle in this particular run. Sixteen questions had no natural stop, and one first natural stop was wrong. Completion order depends on serving latency; client cancellation gives us no measurement of server-side tokens saved.
 
@@ -94,7 +94,7 @@ Wait, looking at the current prompt, there isn't any specific pattern to reject 
 However, the input looks like a standard math word problem.
 ~~~~
 
-At 1.25 the second sentence jumps from shoe prices to an unrelated safety review. The prose is still intelligible: it pursues the wrong task before making claims about text absent from the prompt. Higher temperature can give a low-probability continuation more weight. This trace is consistent with a safety-review pattern becoming a distraction; we did not measure the logits at that decision or establish a distinct internal “basin.” Other questions at 1.25 retain their arithmetic plan, as the fabric and sprint examples below show.
+The interesting thing at T = 1.25 is how early the model gets distracted **without totally losing coherence**. By the second sentence it has jumped from Gloria’s shoe budget into a safety review. You can still follow what it’s saying. It’s just pursuing a completely different question, even checking for text that was never in the prompt. That’s a more revealing example of divergence than the gibberish at T = 2.
 
 <details>
 <summary>Bolts of fabric</summary>
@@ -205,9 +205,8 @@ Prompt examples can also change how a search budget is spent. On eight level-5 M
 
 ## Future directions
 
-- **Why is the middle-temperature plateau flat?** At pass@16, T = 0.1 and 0.7 solved exactly the same 17 questions. T = 0.5 and 1.3 had similar totals but traded successes: 16 shared, three unique to 0.5 and two unique to 1.3. Compare paired gains and losses on fresh draws, then repeat by difficulty and by whether the greedy attempt finished. That separates limited room to improve on easy questions from a short cap that hides changes in search.
-- **Can we calibrate the exploration dial?** The same numerical temperature can imply different next-token uncertainty across models and tasks. On a calibration split, map temperature to achieved token entropy or agreement between final answers. On held-out easy and hard questions, test whether targeting those measured levels gives a more predictable tradeoff between single-attempt accuracy, coverage after several attempts, and tokens spent.
-
-- **Which problems need exploration?** Repeat the allocation comparison on harder problems near each model’s capability limit. Count the questions short sampled attempts rescue after a long greedy miss, and the questions they lose.
-- **Can RL change the useful temperature range?** Fine-tune identical starting checkpoints with rollout temperatures of 1 and 1.25. Sweep decoding temperature for both, and compare accuracy and grading failures against training updates and sampled training tokens.
-- **Can high-temperature training buy lower latency?** Give the trained models the same total output allowance, split between one long attempt and several short parallel searches. Measure wall-clock time and accuracy with a specified answer-selection rule so the comparison includes the cost of choosing a solution.
+- **Why do reasonable temperatures perform so similarly?** At pass@16, T = 0.1 and 0.7 solved the exact same 17 problems. But T = 0.5 and 1.3 traded a few: 16 shared, three unique to 0.5 and two unique to 1.3. Does that overlap shrink on harder problems?
+- **How does the greedy token-efficiency result hold up on tricky tasks?** I’d be curious about challenging or creative problems right at the edge of the model’s capability. On which ones does letting the greedy trajectory play itself out just give it more time to stay stuck? How often does a short, higher-temperature attempt find another way in?
+- **Could we better calibrate temperature?** Say we choose temperatures on a calibration set to target a particular amount of next-token entropy or disagreement between final answers. On fresh easy and hard problems, does that give us a more predictable tradeoff between accuracy on one attempt and coverage across many?
+- **What if we RL-finetune at a higher temperature, say T = 1.25?** Does the model learn faster, and does it stay more stable when we decode around that temperature? I’d compare against training at T = 1, tracking both updates and sampled training tokens.
+- **Could that buy us lower latency at test time?** If high-temperature training makes short searches more reliable, maybe we can parallelize many of them on a smaller per-attempt budget. The test I’d want is how quickly we can return a correct answer when we also have to choose among the candidates ourselves.

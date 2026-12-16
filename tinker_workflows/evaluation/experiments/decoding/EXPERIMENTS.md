@@ -4,7 +4,7 @@
 
 How do decoding parameters impact a model’s math reasoning? We started with temperature because it gets at the exploration vs. exploitation tradeoff. Given a few shots at the same problem, can we turn up the temperature and find a solution greedy misses? And if we have a fixed token budget, would we actually want to spend it that way?
 
-We give each model **one few-shot example** (count the r’s in “strawberry” and box the answer), then ask it to solve a math problem. For the chat runs we use the default thinking mode and let temperature vary. Reasoning and the visible answer share one token cap. Top-p and top-k are unrestricted: the runner defaults to `top_p=1` and `top_k=-1` and leaves both fields unset on the request. [Sampling details](https://tinker-docs.thinkingmachines.ai/tinker/reference/openai/chat-completions/)
+We give each model **one few-shot example** using `--few-shot strawberry` (count the r’s in “strawberry” and box the answer), then ask it to solve a math problem. For the chat runs we use the default thinking mode and let temperature vary. Reasoning and the visible answer share one token cap. Top-p and top-k are unrestricted: the runner defaults to `top_p=1` and `top_k=-1` and leaves both fields unset on the request. [Sampling details](https://tinker-docs.thinkingmachines.ai/tinker/reference/openai/chat-completions/)
 
 The Qwen and GPT-OSS comparisons use post-trained reasoning models. [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) · [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) · [Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) · [GPT-OSS-20B](https://huggingface.co/openai/gpt-oss-20b)
 

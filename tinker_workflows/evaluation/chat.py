@@ -2,15 +2,20 @@
 import asyncio
 import bisect
 import os
+from pathlib import Path
+
+from tinker_workflows.data.few_shot import load_few_shot
 
 
-from .protocol import FEWSHOT, SUFFIX
+from .formatting import BOXED
+from .rendering import Message, Renderer
 
 URL = "https://tinker.thinkingmachines.dev/services/tinker-prod/oai/api/v1/chat/completions"
 
 
-def messages(question, few_shot=False):
-    return [*(FEWSHOT if few_shot else []), {"role": "user", "content": question + SUFFIX}]
+def messages(question: str, few_shot: str = "off") -> list[Message]:
+    examples = load_few_shot(few_shot, Path.cwd(), BOXED)
+    return Renderer(BOXED, examples).render(question)
 
 
 def reasoning_length(choice):

@@ -1,0 +1,11 @@
+# Tinker RL training
+
+`TinkerRLTrainer` updates a LoRA adapter from groups of graded math responses. It reports training loss per trained token and held-out accuracy at configurable token budgets. Training starts from a named model and uses an explicit adapter rank.
+
+Install the [dependencies](../evaluation/requirements.txt), set `TINKER_API_KEY`, and run from the repository root.
+
+```sh
+python -m tinker_workflows.training.train --help
+```
+
+The CLI reserves a seeded holdout from the chosen benchmark or JSONL by default. Use `--eval-dataset` for a separate holdout. Each metric line contains the batch number, cumulative optimizer updates, optional loss, and optional held-out accuracy. The runner evaluates before training, at the configured interval, and after the last batch.

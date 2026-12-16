@@ -1,0 +1,118 @@
+"""Run group-relative LoRA training on a math benchmark or JSONL dataset."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+from contextlib import aclosing, nullcontext
+from dataclasses import asdict
+import json
+from pathlib import Path
+import random
+from collections.abc import Sequence
+
+from transformers import AutoTokenizer
+
+from tinker_workflows.data.benchmarks import BENCHMARKS, load_benchmark, load_jsonl
+from tinker_workflows.data.few_shot import load_few_shot
+from tinker_workflows.evaluation.formatting import FORMATTERS
+from tinker_workflows.evaluation.rendering import Renderer
+from tinker_workflows.training.trainer import EvalConfig, TinkerRLTrainer, TrainerConfig
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--benchmark", choices=BENCHMARKS)
+    source.add_argument("--dataset", type=Path, help="JSONL math questions")
+    parser.add_argument("--split", help="Benchmark split")
+    parser.add_argument("--level", type=int, choices=range(1, 6), help="Benchmark difficulty level")
+    parser.add_argument("--model", required=True, help="Tinker base model ID")
+    parser.add_argument("--tokenizer", help="Hugging Face tokenizer ID or local path; defaults to the base model")
+    parser.add_argument("--response-start", help="Grade only text after the final occurrence of this marker")
+    parser.add_argument("--response-end", help="Stop grading at this marker")
+    parser.add_argument("--answer-format", choices=FORMATTERS, default="boxed")
+    parser.add_argument("--few-shot", default="off", metavar="NAME|off|FILE")
+    parser.add_argument("--nudge", action="append", default=[])
+    parser.add_argument("--rank", type=int, required=True)
+    parser.add_argument("--targets", nargs="+", choices=("mlp", "attn", "unembed"), default=("mlp", "attn", "unembed"))
+    parser.add_argument("--steps", type=int, default=4)
+    parser.add_argument("--groups-per-step", type=int, default=8)
+    parser.add_argument("--group-size", type=int, default=8)
+    parser.add_argument("--max-tokens", type=int, default=2048)
+    parser.add_argument("--temperature", type=float, default=1.0)
+    parser.add_argument("--learning-rate", type=float, default=4e-5)
+    parser.add_argument("--loss", choices=("importance_sampling", "ppo", "cispo", "dro", "gspo", "stable_reinforce"),
+                        default="importance_sampling")
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--eval-dataset", type=Path, help="Independent held-out JSONL instead of splitting the source")
+    parser.add_argument("--eval-examples", type=int, default=16)
+    parser.add_argument("--eval-every", type=int, default=1)
+    parser.add_argument("--eval-temperature", type=float, default=1.0)
+    parser.add_argument("--eval-budgets", nargs="+", type=int)
+    parser.add_argument("--concurrency", type=int, default=16)
+    parser.add_argument("--output", type=Path, help="Also write step metrics to a new JSONL file")
+    args = parser.parse_args(argv)
+    if args.dataset and (args.level is not None or args.split):
+        parser.error("--split and --level require --benchmark")
+    if args.eval_examples < 1:
+        parser.error("--eval-examples must be positive")
+    return args
+
+
+async def run(args: argparse.Namespace) -> None:
+    config = TrainerConfig(
+        model=args.model, rank=args.rank, steps=args.steps, groups_per_step=args.groups_per_step,
+        group_size=args.group_size, max_tokens=args.max_tokens, temperature=args.temperature,
+        loss=args.loss, learning_rate=args.learning_rate, targets=tuple(args.targets),
+        concurrency=args.concurrency, seed=args.seed,
+    )
+    evaluation = EvalConfig(
+        budgets=tuple(sorted(set(args.eval_budgets or [args.max_tokens]))),
+        every=args.eval_every, temperature=args.eval_temperature,
+    )
+    if args.dataset:
+        problems = load_jsonl(args.dataset)
+    else:
+        problems = load_benchmark(args.benchmark, split=args.split, level=args.level)
+    rng = random.Random(config.seed)
+    rng.shuffle(problems)
+    if args.eval_dataset:
+        held_out = load_jsonl(args.eval_dataset)
+        rng.shuffle(held_out)
+        train_problems = problems
+    else:
+        # Reserve all copies of held-out questions before training.
+        held_out = list({row["question"]: row for row in problems}.values())[:args.eval_examples]
+        held_questions = {row["question"] for row in held_out}
+        train_problems = [row for row in problems if row["question"] not in held_questions]
+    eval_problems = held_out[:args.eval_examples]
+    if len(eval_problems) < args.eval_examples:
+        raise ValueError("Requested more held-out questions than the dataset contains.")
+    if len(train_problems) < config.steps * config.groups_per_step:
+        raise ValueError("Requested more training questions than remain after the held-out split.")
+
+    formatter = FORMATTERS[args.answer_format]
+    renderer = Renderer(formatter, few_shot=load_few_shot(args.few_shot, Path.cwd(), formatter), nudges=args.nudge)
+    tokenizer = AutoTokenizer.from_pretrained(args.tokenizer or args.model.split(":", 1)[0])
+
+    def decode(tokens: list[int]) -> str:
+        text = tokenizer.decode(tokens, skip_special_tokens=not (args.response_start or args.response_end))
+        if args.response_start:
+            text = text.rpartition(args.response_start)[2]
+        if args.response_end:
+            text = text.split(args.response_end, 1)[0]
+        return text
+
+    trainer = TinkerRLTrainer(config, evaluation, renderer, tokenizer, decode)
+    with args.output.open("x") if args.output else nullcontext() as output:
+        async with aclosing(trainer.train(train_problems, eval_problems)) as steps:
+            async for metrics in steps:
+                line = json.dumps(asdict(metrics), allow_nan=False)
+                print(line, flush=True)
+                if output:
+                    print(line, file=output, flush=True)
+
+
+if __name__ == "__main__":
+    asyncio.run(run(parse_args()))

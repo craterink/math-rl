@@ -16,8 +16,10 @@ from tinker_workflows.evaluation.benchmarks import BENCHMARKS, LEVEL_BENCHMARKS,
 from tinker_workflows.evaluation.formatting import FORMATTERS
 from tinker_workflows.evaluation.protocol import load_dataset, load_few_shot
 from tinker_workflows.evaluation.rendering import Renderer
+from tinker_workflows.training.model_io import (
+    DEFAULT_MARKERS, DEFAULT_MODEL, DEFAULT_REVISION, DEFAULT_ROLLOUT, DEFAULT_TOKENIZER, decode_response,
+)
 
-MODEL = "thinkingmachines/Inkling-2-Mini:peft:65536:free"
 DEFAULT_BENCHMARK = "math_lighteval"
 DEFAULT_LEVEL = 5
 LOSSES = ("importance_sampling", "ppo", "cispo", "dro", "gspo", "stable_reinforce")
@@ -55,15 +57,13 @@ def training_datum(prompt, sequence, advantage, *, record_stability):
     )
 
 
-def visible_text(tokenizer, tokens):
-    decoded = tokenizer.decode(tokens, skip_special_tokens=False)
-    return decoded.rpartition("<|content_text|>")[2].split("<|end_message|>")[0]
-
-
 def screen_path(args, examples, dataset_key):
     filename = f"level-{args.level}-seed-{args.seed}-cap-{args.max_tokens}.json"
-    if dataset_key or args.answer_format != "boxed" or examples or args.nudge:
-        payload = json.dumps([dataset_key, args.answer_format, examples, args.nudge], sort_keys=True).encode()
+    rollout = (args.model, args.tokenizer, args.tokenizer_revision, args.response_start, args.response_end)
+    model_key = None if rollout == DEFAULT_ROLLOUT else rollout
+    if dataset_key or model_key or args.answer_format != "boxed" or examples or args.nudge:
+        payload = json.dumps([dataset_key, model_key, args.answer_format, examples, args.nudge],
+                             sort_keys=True).encode()
         filename = f"{sha256(payload).hexdigest()[:16]}-{filename}"
     return args.screen_cache / filename
 
@@ -83,17 +83,13 @@ async def run(args):
     rng.shuffle(rows)
     eval_rows = rows[:args.eval_examples]
     train_rows = rows[args.eval_examples:]
-    tokenizer = AutoTokenizer.from_pretrained(
-        MODEL.split(":")[0], revision="5703cc202c340ac1bfcaa761345d5fd4cfc1d21c",
-    )
-    decode_visible = partial(visible_text, tokenizer)
-    params = tinker.SamplingParams(
-        max_tokens=args.max_tokens, temperature=1.0,
-        stop=[tokenizer.eos_token_id],
-    )
+    tokenizer = AutoTokenizer.from_pretrained(args.tokenizer, revision=args.tokenizer_revision)
+    decode_visible = partial(decode_response, tokenizer, start=args.response_start, end=args.response_end)
+    stop = [tokenizer.eos_token_id] if tokenizer.eos_token_id is not None else []
+    params = tinker.SamplingParams(max_tokens=args.max_tokens, temperature=1.0, stop=stop)
     budgets = sorted(set(args.eval_budgets or [args.max_tokens]))
     validation_params = tinker.SamplingParams(
-        max_tokens=max(budgets), temperature=1.0, stop=[tokenizer.eos_token_id], seed=args.seed,
+        max_tokens=max(budgets), temperature=1.0, stop=stop, seed=args.seed,
     )
     record_stability = args.loss == "stable_reinforce"
     formatter = FORMATTERS[args.answer_format]
@@ -101,9 +97,7 @@ async def run(args):
     renderer = Renderer(formatter, few_shot=examples, nudges=args.nudge)
     concurrency = asyncio.Semaphore(16)
     args.run_dir.mkdir(parents=True, exist_ok=False)
-    settings = {**vars(args), "run_dir": str(args.run_dir), "model": MODEL,
-                "experiment_config": str(args.experiment_config) if args.experiment_config else None,
-                "validation_indices": [row["eval_index"] for row in eval_rows]}
+    settings = {**vars(args), "validation_indices": [row["eval_index"] for row in eval_rows]}
     (args.run_dir / "config.json").write_text(json.dumps(settings, indent=2, default=str) + "\n")
 
     async def sample(sampler, row, count, sampling_params=params):
@@ -154,7 +148,7 @@ async def run(args):
             missing = [row for row in block if str(row["eval_index"]) not in scores]
             if missing:
                 if frozen is None:
-                    frozen = await service.create_sampling_client(base_model=MODEL)
+                    frozen = await service.create_sampling_client(base_model=args.model)
                 draws = await asyncio.gather(*(sample(frozen, row, 4) for row in missing))
                 for row, (_, _, rewards) in zip(missing, draws, strict=True):
                     scores[str(row["eval_index"])] = int(sum(rewards))
@@ -169,7 +163,7 @@ async def run(args):
 
     with tinker.ServiceClient() as service, (args.run_dir / "metrics.jsonl").open("w", buffering=1) as log:
         trainer = await service.create_lora_training_client(
-            base_model=MODEL, rank=args.rank, seed=args.seed,
+            base_model=args.model, rank=args.rank, seed=args.seed,
             train_mlp="mlp" in args.targets, train_attn="attn" in args.targets,
             train_unembed="unembed" in args.targets,
         )
@@ -231,7 +225,7 @@ async def run(args):
         if args.experiment_config:
             with args.experiment_config.open("x") as config:
                 json.dump(
-                    {"model": MODEL, "sampler_checkpoint": weights.path, "few_shot": "off"},
+                    {"model": args.model, "sampler_checkpoint": weights.path, "few_shot": "off"},
                     config, indent=2,
                 )
                 config.write("\n")
@@ -247,7 +241,12 @@ def parse_args(argv=None):
     parser.add_argument("--eval-examples", type=int, default=32)
     parser.add_argument("--eval-every", type=int, default=2)
     parser.add_argument("--max-tokens", type=int, default=2048)
-    parser.add_argument("--loss", choices=LOSSES, default="stable_reinforce",
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="Tinker base model ID")
+    parser.add_argument("--tokenizer", help="Hugging Face tokenizer ID or local path")
+    parser.add_argument("--tokenizer-revision", help="Override the tokenizer revision")
+    parser.add_argument("--response-start", help="Decode only after the last occurrence of this marker")
+    parser.add_argument("--response-end", help="Decode only before this marker")
+    parser.add_argument("--loss", choices=LOSSES,
                         help="Tinker policy-gradient loss")
     parser.add_argument("--rank", type=int, default=16)
     parser.add_argument("--learning-rate", type=float, default=4e-5)
@@ -276,6 +275,14 @@ def parse_args(argv=None):
         args.split = args.split or "train"
         if args.level is not None and args.benchmark not in LEVEL_BENCHMARKS:
             parser.error("--level requires a benchmark with difficulty labels")
+    args.tokenizer = args.tokenizer or args.model.split(":", 1)[0]
+    if args.model == DEFAULT_MODEL:
+        if args.tokenizer == DEFAULT_TOKENIZER and args.tokenizer_revision is None:
+            args.tokenizer_revision = DEFAULT_REVISION
+        if args.response_start is None and args.response_end is None:
+            args.response_start, args.response_end = DEFAULT_MARKERS
+        args.loss = args.loss or "stable_reinforce"
+    args.loss = args.loss or "importance_sampling"
     if args.eval_budgets and min(args.eval_budgets) < 1:
         parser.error("Evaluation budgets must be positive")
     if args.group_size < 2 or min(

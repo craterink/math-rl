@@ -4,6 +4,7 @@ import asyncio
 import json
 import random
 from functools import partial
+from hashlib import sha256
 from pathlib import Path
 from statistics import mean
 from time import monotonic
@@ -12,7 +13,9 @@ import tinker
 from transformers import AutoTokenizer
 
 from tinker_workflows.evaluation.benchmarks import load_benchmark
-from tinker_workflows.evaluation.protocol import SUFFIX, first_correct_box, grade_visible
+from tinker_workflows.evaluation.formatting import FORMATTERS
+from tinker_workflows.evaluation.protocol import load_few_shot
+from tinker_workflows.evaluation.rendering import Renderer
 
 MODEL = "thinkingmachines/Inkling-2-Mini:peft:65536:free"
 TARGETS = ("mlp", "attn", "unembed")
@@ -50,6 +53,14 @@ def visible_text(tokenizer, tokens):
     return decoded.rpartition("<|content_text|>")[2].split("<|end_message|>")[0]
 
 
+def screen_path(args, examples):
+    filename = f"level-{args.level}-seed-{args.seed}-cap-{args.max_tokens}.json"
+    if args.answer_format != "boxed" or examples or args.nudge:
+        payload = json.dumps([args.answer_format, examples, args.nudge]).encode()
+        filename = f"{sha256(payload).hexdigest()[:16]}-{filename}"
+    return args.screen_cache / filename
+
+
 async def run(args):
     rng = random.Random(args.seed)
     rows = load_benchmark("math_lighteval", split="train", level=args.level)
@@ -70,15 +81,18 @@ async def run(args):
     validation_params = tinker.SamplingParams(
         max_tokens=max(budgets), temperature=1.0, stop=[tokenizer.eos_token_id], seed=args.seed,
     )
+    formatter = FORMATTERS[args.answer_format]
+    examples = load_few_shot(args.few_shot, Path.cwd(), formatter)
+    renderer = Renderer(formatter, few_shot=examples, nudges=args.nudge)
+    concurrency = asyncio.Semaphore(16)
     args.run_dir.mkdir(parents=True, exist_ok=False)
     settings = {**vars(args), "run_dir": str(args.run_dir), "model": MODEL, "loss": "stable_reinforce",
                 "experiment_config": str(args.experiment_config) if args.experiment_config else None,
                 "validation_indices": [row["eval_index"] for row in eval_rows]}
     (args.run_dir / "config.json").write_text(json.dumps(settings, indent=2, default=str) + "\n")
-    concurrency = asyncio.Semaphore(16)
 
     async def sample(sampler, row, count, sampling_params=params):
-        messages = [{"role": "user", "content": row["question"] + SUFFIX}]
+        messages = renderer.render(row["question"])
         rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         prompt = tokenizer.encode(rendered, add_special_tokens=False)
         async with concurrency:
@@ -88,7 +102,7 @@ async def run(args):
         rewards = []
         for sequence in result.sequences:
             visible = decode_visible(sequence.tokens)
-            rewards.append(float(grade_visible(visible, row["gold_answer"])[1]))
+            rewards.append(float(formatter.grade(visible, row["gold_answer"])[1]))
         return prompt, result.sequences, rewards
 
     async def held_out(sampler, step):
@@ -97,15 +111,15 @@ async def run(args):
         with (args.run_dir / "validation.jsonl").open("a") as output:
             for row, (prompt, sequences, _) in zip(eval_rows, groups, strict=True):
                 sequence = sequences[0]
-                first = first_correct_box(sequence.tokens, row["gold_answer"], decode_visible)
+                metrics = formatter.validation_metrics(sequence.tokens, row["gold_answer"], decode_visible, budgets)
                 for budget in budgets:
                     tokens = sequence.tokens[:budget]
-                    correct = grade_visible(decode_visible(tokens), row["gold_answer"])[1]
+                    correct = formatter.grade(decode_visible(tokens), row["gold_answer"])[1]
                     errors[budget].append(int(not correct))
                     item = dict(step=step, index=row["eval_index"], prompt_tokens=len(prompt),
                                 budget=budget, tokens=len(tokens), correct=bool(correct),
-                                first_correct_box=first if first and first <= budget else None,
                                 capped=len(sequence.tokens) > budget or sequence.stop_reason == "length")
+                    item.update(metrics.get(budget, {}))
                     print(json.dumps(item), file=output)
         return {str(budget): mean(values) for budget, values in errors.items()}
 
@@ -117,7 +131,7 @@ async def run(args):
 
         # Screen only training examples, with a frozen model and fresh on-policy draws later.
         frozen = None
-        cache = args.screen_cache / f"level-{args.level}-seed-{args.seed}-cap-{args.max_tokens}.json"
+        cache = screen_path(args, examples)
         cache.parent.mkdir(parents=True, exist_ok=True)
         scores = json.loads(cache.read_text()) if cache.exists() else {}
         for start in range(0, len(train_rows), 16):
@@ -220,6 +234,9 @@ def parse_args(argv=None):
     parser.add_argument("--learning-rate", type=float, default=4e-5)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--level", type=int, choices=range(1, 6), default=5)
+    parser.add_argument("--answer-format", choices=FORMATTERS, default="boxed")
+    parser.add_argument("--few-shot", default="off", metavar="default|off|FILE")
+    parser.add_argument("--nudge", action="append", default=[], help="Append a prompt instruction")
     parser.add_argument("--targets", choices=TARGETS, nargs="+", default=TARGETS)
     parser.add_argument("--no-save", dest="save", action="store_false", help="Skip persistent checkpoints")
     parser.add_argument("--eval-budgets", nargs="+", type=int, help="Grade prefixes of one validation draw")

@@ -7,10 +7,16 @@ from tinker_workflows.evaluation.formatting import last_box as last_box
 
 MODEL = "Qwen/Qwen3.5-4B"
 SUFFIX = BOXED.prompt_suffix
-FEWSHOT = [
-    {"role": "user", "content": "How many r's are in strawberry?" + SUFFIX},
-    {"role": "assistant", "content": r"Let's spell the word out and number all the letters: 1) s 2) t 3) r 4) a 5) w 6) b 7) e 8) r 9) r 10) y. We have r's at positions 3, 8, and 9. \boxed{3}"},
-]
+def default_few_shot(formatter):
+    explanation = "Let's spell the word out and number all the letters: 1) s 2) t 3) r 4) a 5) w 6) b 7) e 8) r 9) r 10) y. There are 3 r's at positions 3, 8, and 9."
+    separator = " " if formatter is BOXED else "\n"
+    return [
+        {"role": "user", "content": "How many r's are in strawberry?" + formatter.prompt_suffix},
+        {"role": "assistant", "content": explanation + separator + formatter.format_answer("3")},
+    ]
+
+
+FEWSHOT = default_few_shot(BOXED)
 
 
 def load_dataset(path):
@@ -40,9 +46,9 @@ def grade_visible(visible, gold_answer):
     return BOXED.grade(visible, gold_answer)
 
 
-def load_few_shot(choice, directory):
+def load_few_shot(choice, directory, formatter=BOXED):
     if choice == "default":
-        return FEWSHOT
+        return default_few_shot(formatter)
     if choice == "off":
         return []
     return validate_few_shot(json.loads((directory / choice).read_text()))

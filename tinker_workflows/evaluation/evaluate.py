@@ -8,8 +8,9 @@ from pathlib import Path
 
 import httpx
 
-from tinker_workflows.evaluation.benchmarks import BENCHMARKS, load_benchmark
-from tinker_workflows.evaluation.protocol import load_few_shot, SUFFIX, grade_visible, load_dataset
+from tinker_workflows.evaluation.benchmarks import BENCHMARKS, LEVEL_BENCHMARKS, Problem, load_benchmark, load_jsonl
+from tinker_workflows.evaluation.formatting import FORMATTERS
+from tinker_workflows.evaluation.rendering import Renderer, load_few_shot
 from tinker_workflows.evaluation.metrics import pass_at_k
 from tinker_workflows.evaluation.chat import complete
 
@@ -30,14 +31,18 @@ async def main(args):
             raise SystemExit("Set TINKER_API_KEY in the local .env file.")
         os.environ[key] = value
 
-    rows = load_benchmark(args.benchmark, split=args.split) if args.benchmark else load_dataset(args.dataset)
+    if args.benchmark:
+        rows = load_benchmark(args.benchmark, split=args.split, level=args.level)
+    else:
+        rows = load_jsonl(args.dataset)
     if args.limit:
         rows = rows[:args.limit]
+    renderer = Renderer(FORMATTERS[args.answer_format], few_shot=args.examples, nudges=args.nudge)
     concurrency = asyncio.Semaphore(16)
     effort = {"default": None, "on": True, "off": False}[args.thinking]
     async with httpx.AsyncClient() as client:
-        async def evaluate(row):
-            prompt = args.examples + [{"role": "user", "content": row["question"] + SUFFIX}]
+        async def evaluate(row: Problem):
+            prompt = renderer.render(row)
 
             async def draw(index):
                 seed = None if args.seed is None else args.seed + index
@@ -46,7 +51,7 @@ async def main(args):
                                             seed=seed, temperature=args.temperature, top_p=args.top_p, top_k=args.top_k,
                                             measure=False, reasoning_effort=effort, inspect_choice=reasoning_text)
                 visible = result.pop("visible")
-                answer, correct = grade_visible(visible, row["gold_answer"])
+                answer, correct = renderer.formatter.grade(visible, row["gold_answer"])
                 sample = dict(**row, **result, response=visible, answer=answer, correct=correct, thinking_mode=args.thinking)
                 if args.samples_per_question > 1:
                     sample["sample_index"] = index
@@ -76,6 +81,7 @@ if __name__ == "__main__":
     data.add_argument("--dataset", type=Path, help="Input JSONL file")
     data.add_argument("--benchmark", choices=BENCHMARKS)
     parser.add_argument("--split", help="Override the published split for a named benchmark")
+    parser.add_argument("--level", type=int, choices=range(1, 6), help="Filter MATH problems by difficulty")
     model = parser.add_mutually_exclusive_group(required=True)
     model.add_argument("--model", help="Tinker-hosted chat model ID")
     model.add_argument("--checkpoint", help="Saved Tinker sampler URI")
@@ -84,6 +90,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
     parser.add_argument("--thinking", choices=("default", "on", "off"), default="default",
                         help="Request a reasoning mode on models that support it")
+    parser.add_argument("--answer-format", choices=FORMATTERS, default="boxed")
+    parser.add_argument("--nudge", action="append", default=[], help="Append a prompt instruction")
     parser.add_argument("--few-shot", default="default", metavar="default|off|FILE")
     parser.add_argument("--temperature", type=float, default=1.0)
     parser.add_argument("--top-p", type=float, default=1.0)
@@ -99,11 +107,13 @@ if __name__ == "__main__":
     if args.top_k != -1 and args.top_k < 1:
         parser.error("Use a positive top-k or -1 for unlimited.")
     try:
-        args.examples = load_few_shot(args.few_shot, Path.cwd())
+        args.examples = load_few_shot(args.few_shot, Path.cwd(), FORMATTERS[args.answer_format])
     except (ValueError, OSError) as error:
         parser.error(str(error))
     if args.split and not args.benchmark:
         parser.error("--split requires --benchmark")
+    if args.level is not None and args.benchmark not in LEVEL_BENCHMARKS:
+        parser.error("--level requires --benchmark math500 or math_lighteval")
     if args.limit < 0 or args.max_tokens < 1:
         parser.error("--limit must be nonnegative and --max-tokens must be positive")
     asyncio.run(main(args))

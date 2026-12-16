@@ -4,13 +4,15 @@ import bisect
 import os
 
 
-from .protocol import FEWSHOT, SUFFIX
+from .formatting import BOXED
+from .rendering import Message, Renderer, default_few_shot
 
 URL = "https://tinker.thinkingmachines.dev/services/tinker-prod/oai/api/v1/chat/completions"
 
 
-def messages(question, few_shot=False):
-    return [*(FEWSHOT if few_shot else []), {"role": "user", "content": question + SUFFIX}]
+def messages(question: str, few_shot: bool = False) -> list[Message]:
+    examples = default_few_shot(BOXED) if few_shot else ()
+    return Renderer(BOXED, examples).render(question)
 
 
 def reasoning_length(choice):

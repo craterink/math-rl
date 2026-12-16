@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Protocol
@@ -50,6 +50,9 @@ class UpdateResult:
     loss: float
 
 
+AfterLoss = Callable[[float, Mapping[str, float]], Awaitable[None]]
+
+
 class RLBackend(Protocol):
     """An open backend serving one run's policy and optimizer."""
 
@@ -62,7 +65,9 @@ class RLBackend(Protocol):
         """Draw `count` completions per prompt and return groups in prompt order."""
         ...
 
-    async def update(self, examples: Sequence[TrainingExample]) -> UpdateResult: ...
+    async def update(
+        self, examples: Sequence[TrainingExample], *, after_loss: AfterLoss | None = None,
+    ) -> UpdateResult: ...
 
     async def save_checkpoint(self, name: str) -> str: ...
 
@@ -122,13 +127,17 @@ class TinkerRLBackend:
 
         return await asyncio.gather(*(sample_prompt(prompt) for prompt in prompts))
 
-    async def update(self, examples: Sequence[TrainingExample]) -> UpdateResult:
+    async def update(
+        self, examples: Sequence[TrainingExample], *, after_loss: AfterLoss | None = None,
+    ) -> UpdateResult:
         datums = [
             self._loss.pack_training_datum(example.prompt, example.rollout, example.advantages)
             for example in examples
         ]
         result = await self._client.forward_backward(datums, loss_fn=self._loss.name)
         loss = float(result.metrics["loss:sum"]) / sum(len(example.rollout.tokens) for example in examples)
+        if after_loss is not None:
+            await after_loss(loss, result.metrics.copy())
         await self._client.optim_step(self._optimizer)
         self._sampler = await self._client.save_weights_and_get_sampling_client(
             record_stability_info=self._loss.requires_rollout_provenance,

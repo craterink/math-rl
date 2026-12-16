@@ -24,3 +24,24 @@ async with TinkerRLBackend.open(backend_config) as backend:
 ```
 
 The CLI reserves a seeded holdout from the chosen benchmark or JSONL by default. Use `--eval-dataset` for a separate holdout. Each metric line contains the batch number, cumulative optimizer updates, optional loss, and optional held-out accuracy. The runner evaluates before training, at the configured interval, and after the last batch.
+
+### Hooks
+
+Register a typed callback before consuming the trainer's async iterator:
+
+```python
+from tinker_workflows.training.hooks import LossEvent
+
+def report_loss(event: LossEvent) -> None:
+    print(f"step {event.step}: {event.loss:.4g}")
+
+trainer.register_after_loss_hook(report_loss)
+```
+
+Callbacks run in registration order and may be synchronous or asynchronous.
+Training rollout hooks run per problem and may resample through the same
+policy. Reward hooks run before group centering. Credit hooks receive one
+advantage per sampled token after centering. The loss observer runs after
+forward/backward and before the optimizer. Snapshot observers run at step zero
+and after each completed optimizer update. Evaluation observers receive the
+held-out rollouts and accuracy after scoring the completions.

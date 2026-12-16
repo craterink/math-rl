@@ -1,30 +1,16 @@
 """Shared prompt and grading protocol for Qwen math evaluation."""
 import json
 
-from math_verify import parse, verify
+from tinker_workflows.evaluation.formatting import BOXED
+from tinker_workflows.evaluation.formatting import first_correct_box as first_correct_box
+from tinker_workflows.evaluation.formatting import last_box as last_box
 
 MODEL = "Qwen/Qwen3.5-4B"
-SUFFIX = r" Write your answer in \boxed{} format."
+SUFFIX = BOXED.prompt_suffix
 FEWSHOT = [
     {"role": "user", "content": "How many r's are in strawberry?" + SUFFIX},
     {"role": "assistant", "content": r"Let's spell the word out and number all the letters: 1) s 2) t 3) r 4) a 5) w 6) b 7) e 8) r 9) r 10) y. We have r's at positions 3, 8, and 9. \boxed{3}"},
 ]
-
-
-def last_box(text):
-    start = text.rfind(r"\boxed{")
-    if start == -1:
-        return None
-    start += len(r"\boxed{")
-    depth = 1
-    for i in range(start, len(text)):
-        if text[i] == "{":
-            depth += 1
-        elif text[i] == "}":
-            depth -= 1
-            if depth == 0:
-                return text[start:i]
-    return None
 
 
 def load_dataset(path):
@@ -51,35 +37,7 @@ def grade_completion(decoded, gold_answer):
 
 
 def grade_visible(visible, gold_answer):
-    answer = last_box(visible)
-    correct = bool(answer is not None and verify(
-        parse("$" + gold_answer + "$"), parse("$" + answer + "$"),
-    ))
-    return answer, correct
-
-
-def first_correct_box(tokens, gold_answer, decode_visible):
-    """Return the first token count at which a correct box is visible."""
-    text = decode_visible(tokens)
-    start = 0
-    while (start := text.find(r"\boxed{", start)) >= 0:
-        depth = 1
-        start += len(r"\boxed{")
-        for end in range(start, len(text)):
-            depth += (text[end] == "{") - (text[end] == "}")
-            if depth == 0:
-                prefix = text[:end + 1]
-                if grade_visible(prefix, gold_answer)[1]:
-                    low, high = 1, len(tokens)
-                    while low < high:
-                        mid = (low + high) // 2
-                        if decode_visible(tokens[:mid]).startswith(prefix):
-                            high = mid
-                        else:
-                            low = mid + 1
-                    return low
-                break
-    return None
+    return BOXED.grade(visible, gold_answer)
 
 
 def load_few_shot(choice, directory):

@@ -8,4 +8,6 @@ Install the [dependencies](../evaluation/requirements.txt), set `TINKER_API_KEY`
 python -m tinker_workflows.training.train --help
 ```
 
+Select a Tinker model with `--model`, the objective with `--loss`, and an answer format with `--answer-format`. Pass `--benchmark` and `--split` for a shared dataset, or `--dataset` for JSONL rows with `eval_index`, `question`, and `gold_answer`. Use `--few-shot` and `--nudge` to adjust the prompts.
+
 Each run writes its resolved configuration, training metrics, and per-question validation results. Use `--no-save` to skip persistent checkpoints.

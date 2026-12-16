@@ -58,6 +58,30 @@ def grade_visible(visible, gold_answer):
     return answer, correct
 
 
+def first_correct_box(tokens, gold_answer, decode_visible):
+    """Return the first token count at which a correct box is visible."""
+    text = decode_visible(tokens)
+    start = 0
+    while (start := text.find(r"\boxed{", start)) >= 0:
+        depth = 1
+        start += len(r"\boxed{")
+        for end in range(start, len(text)):
+            depth += (text[end] == "{") - (text[end] == "}")
+            if depth == 0:
+                prefix = text[:end + 1]
+                if grade_visible(prefix, gold_answer)[1]:
+                    low, high = 1, len(tokens)
+                    while low < high:
+                        mid = (low + high) // 2
+                        if decode_visible(tokens[:mid]).startswith(prefix):
+                            high = mid
+                        else:
+                            low = mid + 1
+                    return low
+                break
+    return None
+
+
 def load_few_shot(choice, directory):
     if choice == "default":
         return FEWSHOT

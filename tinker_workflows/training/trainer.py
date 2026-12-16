@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass
 from statistics import mean
+from typing import cast
 
 import tinker
 from transformers import PreTrainedTokenizerBase
@@ -13,6 +14,7 @@ from transformers import PreTrainedTokenizerBase
 from tinker_workflows.data.benchmarks import Problem
 from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.training.configs import EvalConfig, TrainerConfig
+from tinker_workflows.training.validation import validate_inputs, validate_rollout_provenance
 
 @dataclass(frozen=True)
 class RolloutGroup:
@@ -29,6 +31,7 @@ class StepMetrics:
     eval_accuracy: dict[int, float] | None = None
 
 
+@validate_inputs(validate_rollout_provenance)
 def training_datum(
     prompt: list[int],
     rollout: tinker.SampledSequence,
@@ -48,9 +51,7 @@ def training_datum(
     )
     if not record_stability:
         return datum
-    sequence_id = rollout.sequence_id
-    if not sequence_id:
-        raise ValueError("The selected loss requires recorded rollout provenance.")
+    sequence_id = cast(str, rollout.sequence_id)  # Checked before building the datum.
     prompt_span = tinker.PromptProvenanceSpan
     sample_span = tinker.SampledProvenanceSpan
     model_spans = [prompt_span(sequence_id=sequence_id, offset=0, length=len(prompt))]
@@ -132,10 +133,7 @@ class TinkerRLTrainer:
     ) -> AsyncIterator[StepMetrics]:
         config = self.config
         width = config.groups_per_step
-        if len(train_problems) < config.steps * width or not eval_problems:
-            raise ValueError("Supply enough training problems for every batch and at least one held-out problem.")
-        if {row["question"] for row in train_problems} & {row["question"] for row in eval_problems}:
-            raise ValueError("Training and held-out questions must be disjoint.")
+        _validate_training_sets(config, train_problems, eval_problems)
 
         with tinker.ServiceClient() as service:
             client = await service.create_lora_training_client(
@@ -166,3 +164,12 @@ class TinkerRLTrainer:
                 if step % self.evaluation.every == 0 or step == config.steps:
                     accuracy = await self._evaluate(sampler, eval_problems)
                 yield StepMetrics(step, optimizer_updates, loss, accuracy)
+
+
+def _validate_training_sets(
+    config: TrainerConfig, train_problems: Sequence[Problem], eval_problems: Sequence[Problem],
+) -> None:
+    if len(train_problems) < config.steps * config.groups_per_step or not eval_problems:
+        raise ValueError("Supply enough training problems for every batch and at least one held-out problem.")
+    if {row["question"] for row in train_problems} & {row["question"] for row in eval_problems}:
+        raise ValueError("Training and held-out questions must be disjoint.")

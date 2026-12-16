@@ -26,11 +26,7 @@ class TrainerConfig:
     seed: int = 0
 
     def __post_init__(self) -> None:
-        sizes = self.rank, self.steps, self.groups_per_step, self.max_tokens, self.concurrency
-        if min(sizes) < 1 or self.group_size < 2 or not self.targets:
-            raise ValueError("Use positive run sizes, at least two rollouts per group, and at least one LoRA target.")
-        if not 0 < self.learning_rate < float("inf") or not isfinite(self.temperature) or self.temperature < 0:
-            raise ValueError("Use a finite positive learning rate and finite nonnegative sampling temperature.")
+        _validate_trainer_config(self)
 
 
 @dataclass(frozen=True)
@@ -40,7 +36,19 @@ class EvalConfig:
     temperature: float = 1.0
 
     def __post_init__(self) -> None:
-        if not self.budgets or min(self.budgets) < 1 or self.every < 1:
-            raise ValueError("Use positive evaluation budgets and cadence.")
-        if not isfinite(self.temperature) or self.temperature < 0:
-            raise ValueError("Use a finite nonnegative evaluation temperature.")
+        _validate_eval_config(self)
+
+
+def _validate_trainer_config(config: TrainerConfig) -> None:
+    sizes = config.rank, config.steps, config.groups_per_step, config.max_tokens, config.concurrency
+    if min(sizes) < 1 or config.group_size < 2 or not config.targets:
+        raise ValueError("Use positive run sizes, at least two rollouts per group, and at least one LoRA target.")
+    if not 0 < config.learning_rate < float("inf") or not isfinite(config.temperature) or config.temperature < 0:
+        raise ValueError("Use a finite positive learning rate and finite nonnegative sampling temperature.")
+
+
+def _validate_eval_config(config: EvalConfig) -> None:
+    if not config.budgets or min(config.budgets) < 1 or config.every < 1:
+        raise ValueError("Use positive evaluation budgets and cadence.")
+    if not isfinite(config.temperature) or config.temperature < 0:
+        raise ValueError("Use a finite nonnegative evaluation temperature.")

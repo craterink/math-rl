@@ -12,12 +12,14 @@ from time import monotonic
 import tinker
 from transformers import AutoTokenizer
 
-from tinker_workflows.evaluation.benchmarks import load_benchmark
+from tinker_workflows.evaluation.benchmarks import BENCHMARKS, LEVEL_BENCHMARKS, load_benchmark
 from tinker_workflows.evaluation.formatting import FORMATTERS
-from tinker_workflows.evaluation.protocol import load_few_shot
+from tinker_workflows.evaluation.protocol import load_dataset, load_few_shot
 from tinker_workflows.evaluation.rendering import Renderer
 
 MODEL = "thinkingmachines/Inkling-2-Mini:peft:65536:free"
+DEFAULT_BENCHMARK = "math_lighteval"
+DEFAULT_LEVEL = 5
 TARGETS = ("mlp", "attn", "unembed")
 
 
@@ -53,19 +55,26 @@ def visible_text(tokenizer, tokens):
     return decoded.rpartition("<|content_text|>")[2].split("<|end_message|>")[0]
 
 
-def screen_path(args, examples):
+def screen_path(args, examples, dataset_key):
     filename = f"level-{args.level}-seed-{args.seed}-cap-{args.max_tokens}.json"
-    if args.answer_format != "boxed" or examples or args.nudge:
-        payload = json.dumps([args.answer_format, examples, args.nudge]).encode()
+    if dataset_key or args.answer_format != "boxed" or examples or args.nudge:
+        payload = json.dumps([dataset_key, args.answer_format, examples, args.nudge], sort_keys=True).encode()
         filename = f"{sha256(payload).hexdigest()[:16]}-{filename}"
     return args.screen_cache / filename
 
 
 async def run(args):
     rng = random.Random(args.seed)
-    rows = load_benchmark("math_lighteval", split="train", level=args.level)
+    if args.dataset:
+        rows = load_dataset(args.dataset)
+    else:
+        rows = load_benchmark(args.benchmark, split=args.split, level=args.level)
+    original_dataset = args.benchmark == DEFAULT_BENCHMARK and args.split == "train"
+    dataset_key = None
+    if args.screen_cache and not original_dataset:
+        dataset_key = sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
     if args.steps * args.groups_per_step + args.eval_examples > len(rows):
-        raise ValueError("Requested training and validation samples exceed the selected MATH level.")
+        raise ValueError("Requested training and validation samples exceed the selected dataset.")
     rng.shuffle(rows)
     eval_rows = rows[:args.eval_examples]
     train_rows = rows[args.eval_examples:]
@@ -131,7 +140,7 @@ async def run(args):
 
         # Screen only training examples, with a frozen model and fresh on-policy draws later.
         frozen = None
-        cache = screen_path(args, examples)
+        cache = screen_path(args, examples, dataset_key)
         cache.parent.mkdir(parents=True, exist_ok=True)
         scores = json.loads(cache.read_text()) if cache.exists() else {}
         for start in range(0, len(train_rows), 16):
@@ -150,7 +159,7 @@ async def run(args):
             for row in block:
                 if 0 < scores[str(row["eval_index"])] < 4:
                     yield row
-        raise RuntimeError("Insufficient mixed-reward questions at this level")
+        raise RuntimeError("Insufficient mixed-reward questions in the selected dataset")
 
     with tinker.ServiceClient() as service, (args.run_dir / "metrics.jsonl").open("w", buffering=1) as log:
         trainer = await service.create_lora_training_client(
@@ -233,7 +242,11 @@ def parse_args(argv=None):
     parser.add_argument("--rank", type=int, default=16)
     parser.add_argument("--learning-rate", type=float, default=4e-5)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--level", type=int, choices=range(1, 6), default=5)
+    data = parser.add_mutually_exclusive_group()
+    data.add_argument("--benchmark", choices=BENCHMARKS)
+    data.add_argument("--dataset", type=Path, help="Math questions and gold answers in shared JSONL format")
+    parser.add_argument("--split", help="Split to load for a named benchmark (default: train)")
+    parser.add_argument("--level", type=int, choices=range(1, 6))
     parser.add_argument("--answer-format", choices=FORMATTERS, default="boxed")
     parser.add_argument("--few-shot", default="off", metavar="default|off|FILE")
     parser.add_argument("--nudge", action="append", default=[], help="Append a prompt instruction")
@@ -242,6 +255,17 @@ def parse_args(argv=None):
     parser.add_argument("--eval-budgets", nargs="+", type=int, help="Grade prefixes of one validation draw")
     parser.add_argument("--screen-cache", type=Path, help="Shared frozen-model screen for a matched sweep")
     args = parser.parse_args(argv)
+    if args.dataset:
+        if args.split or args.level is not None:
+            parser.error("--split and --level require a named benchmark")
+    else:
+        if args.benchmark is None:
+            args.benchmark = DEFAULT_BENCHMARK
+            if args.level is None:
+                args.level = DEFAULT_LEVEL
+        args.split = args.split or "train"
+        if args.level is not None and args.benchmark not in LEVEL_BENCHMARKS:
+            parser.error("--level requires a benchmark with difficulty labels")
     if args.eval_budgets and min(args.eval_budgets) < 1:
         parser.error("Evaluation budgets must be positive")
     if args.group_size < 2 or min(

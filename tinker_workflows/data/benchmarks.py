@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import TypedDict, cast
 
-from .formatting import last_box
+from tinker_workflows.evaluation.formatting import BOXED
 
 
 class _ProblemFields(TypedDict):
@@ -19,6 +19,7 @@ class Problem(_ProblemFields, total=False):
     source_id: str
     level: int | None
     subject: str
+    explanation: str
 
 
 BENCHMARKS = ("gsm8k", "math500", "aime2025", "math_lighteval")
@@ -96,7 +97,7 @@ def load_math_lighteval(split: str = "train", *, level: int | None = None) -> li
         difficulty = int(label) if label.isdecimal() else None
         if (level is not None and difficulty != level) or question in seen:
             continue
-        gold = last_box(item["solution"])
+        gold = BOXED.extract_answer(item["solution"])
         if gold:
             seen.add(question)
             rows.append(Problem(eval_index=index, question=question, gold_answer=gold,
@@ -119,6 +120,8 @@ def load_jsonl(path: Path) -> list[Problem]:
         if any(not isinstance(row.get(key), str) or not row[key].strip()
                for key in ("question", "gold_answer")):
             raise ValueError("Every row needs nonempty question and gold_answer strings.")
+        if "explanation" in row and not isinstance(row["explanation"], str):
+            raise ValueError("A problem explanation must be a string.")
         ids.add(index)
         rows.append(cast(Problem, row))
     if not rows:

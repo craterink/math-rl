@@ -8,9 +8,10 @@ from pathlib import Path
 
 import httpx
 
-from tinker_workflows.evaluation.benchmarks import BENCHMARKS, LEVEL_BENCHMARKS, Problem, load_benchmark, load_jsonl
+from tinker_workflows.data.benchmarks import BENCHMARKS, LEVEL_BENCHMARKS, Problem, load_benchmark, load_jsonl
+from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.formatting import FORMATTERS
-from tinker_workflows.evaluation.rendering import Renderer, load_few_shot
+from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.evaluation.metrics import pass_at_k
 from tinker_workflows.evaluation.chat import complete
 
@@ -92,7 +93,7 @@ if __name__ == "__main__":
                         help="Request a reasoning mode on models that support it")
     parser.add_argument("--answer-format", choices=FORMATTERS, default="boxed")
     parser.add_argument("--nudge", action="append", default=[], help="Append a prompt instruction")
-    parser.add_argument("--few-shot", default="default", metavar="default|off|FILE")
+    parser.add_argument("--few-shot", default="strawberry", metavar="NAME|off|FILE")
     parser.add_argument("--temperature", type=float, default=1.0)
     parser.add_argument("--top-p", type=float, default=1.0)
     parser.add_argument("--top-k", type=int, default=-1)

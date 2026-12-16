@@ -8,19 +8,34 @@ from pathlib import Path
 
 import httpx
 
-from tinker_workflows.evaluation.benchmarks import load_benchmark
+from tinker_workflows.data.benchmarks import load_benchmark
+from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.chat import URL
 from tinker_workflows.evaluation.formatting import BOXED
-from tinker_workflows.evaluation.rendering import Renderer, default_few_shot
+from tinker_workflows.evaluation.rendering import Renderer
 
 MODELS = ["thinkingmachines/Inkling-2-Mini-Base", "thinkingmachines/Inkling-2-Mini"]
 TEMPERATURES = [0.7, 1.0, 1.25, 1.5, 1.75, 2.0]
 
-async def run(directory: Path) -> None:
+async def run(directory: Path, few_shot: str = "strawberry") -> None:
+    examples = load_few_shot(few_shot, Path.cwd(), BOXED)
     rows = {row["eval_index"]: row for row in load_benchmark("math500", level=5)}
     ids = random.Random(952).sample(list(rows), 24)
-    renderer = Renderer(BOXED, default_few_shot(BOXED))
+    renderer = Renderer(BOXED, examples)
     directory.mkdir(parents=True, exist_ok=True)
+    preset_path = directory / ".few-shot"
+    if not preset_path.exists():
+        # Earlier runs always used the strawberry prompt.
+        previous = load_few_shot("strawberry", Path.cwd(), BOXED) if any(directory.glob("*.json")) else examples
+        if previous != examples:
+            raise ValueError("Use a different output directory for a different few-shot prompt.")
+        try:
+            with preset_path.open("x") as file:
+                json.dump(examples, file)
+        except FileExistsError:
+            pass
+    if json.loads(preset_path.read_text()) != examples:
+        raise ValueError("Use a different output directory for a different few-shot prompt.")
     concurrency = asyncio.Semaphore(32)
     async with httpx.AsyncClient(timeout=240) as client:
         async def draw(model, i, temp, seed):
@@ -46,4 +61,6 @@ async def run(directory: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    asyncio.run(run(parser.parse_args().directory))
+    parser.add_argument("--few-shot", default="strawberry", metavar="NAME|off|FILE")
+    args = parser.parse_args()
+    asyncio.run(run(args.directory, args.few_shot))

@@ -110,4 +110,3 @@ class FinalLineFormatter(Formatter):
 BOXED = BoxedFormatter()
 FINAL_LINE = FinalLineFormatter()
 FORMATTERS: dict[str, Formatter] = {"boxed": BOXED, "final-line": FINAL_LINE}
-last_box = BOXED.extract_answer

@@ -18,7 +18,7 @@ Pass `--split` to select a split published by the benchmark. **Bold** marks the 
 Use `BoxedFormatter` or `FinalLineFormatter` for the built-in formats. A new format subclasses `Formatter` and supplies its prompt instruction and answer extraction. It can also override how example answers are written or where the first correct answer ends.
 
 ```python
-from tinker_workflows.evaluation.benchmarks import load_benchmark
+from tinker_workflows.data.benchmarks import load_benchmark
 from tinker_workflows.evaluation.formatting import BOXED
 from tinker_workflows.evaluation.rendering import Renderer
 
@@ -28,7 +28,9 @@ messages = renderer.render(problem)
 answer, correct = renderer.formatter.grade(visible_completion, problem["gold_answer"])
 ```
 
-The CLI exposes `--answer-format`, `--few-shot`, and repeatable `--nudge` options. Use `--level` to filter either MATH benchmark.
+Use `--few-shot strawberry` for the evaluator default, `--few-shot gsm-default` for the eight GSM8K examples, or `--few-shot off`. The same option accepts a JSONL file of `Problem` rows with optional `explanation` fields or a JSON file of rendered user/assistant messages. To build examples from rows in Python, use `few_shot_from_problems(problems, formatter)` from `tinker_workflows.data.few_shot`.
+
+The CLI also exposes `--answer-format` and repeatable `--nudge` options. Use `--level` to filter either MATH benchmark.
 
 ## Experiments
 

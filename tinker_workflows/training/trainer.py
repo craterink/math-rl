@@ -139,7 +139,7 @@ class TinkerRLTrainer:
             client = await service.create_lora_training_client(
                 base_model=config.model, rank=config.rank, seed=config.seed,
                 train_mlp="mlp" in config.targets, train_attn="attn" in config.targets,
-                train_unembed="unembed" in config.targets,
+                train_unembed="unembed" in config.targets, optimizer=config.optimizer.algorithm,
             )
             sampler = await client.save_weights_and_get_sampling_client(record_stability_info=self._record_stability)
             optimizer_updates = 0
@@ -155,7 +155,7 @@ class TinkerRLTrainer:
                 if datums:
                     result = await client.forward_backward(datums, loss_fn=config.loss)
                     loss = float(result.metrics["loss:sum"]) / token_count
-                    await client.optim_step(tinker.AdamParams(learning_rate=config.learning_rate))
+                    await client.optim_step(config.optimizer.params)
                     optimizer_updates += 1
                     sampler = await client.save_weights_and_get_sampling_client(
                         record_stability_info=self._record_stability,

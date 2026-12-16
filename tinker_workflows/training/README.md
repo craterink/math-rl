@@ -8,4 +8,6 @@ Install the [dependencies](../evaluation/requirements.txt), set `TINKER_API_KEY`
 python -m tinker_workflows.training.train --help
 ```
 
+The CLI's `--learning-rate` sets AdamW's step size. Python callers can pass `OptimizerSettings` to `TrainerConfig` with a Tinker optimizer and its matching step parameters.
+
 The CLI reserves a seeded holdout from the chosen benchmark or JSONL by default. Use `--eval-dataset` for a separate holdout. Each metric line contains the batch number, cumulative optimizer updates, optional loss, and optional held-out accuracy. The runner evaluates before training, at the configured interval, and after the last batch.

@@ -12,13 +12,14 @@ import random
 from collections.abc import Sequence
 from typing import get_args
 
+from tinker.types import AdamParams
 from transformers import AutoTokenizer
 
 from tinker_workflows.data.benchmarks import BENCHMARKS, load_benchmark, load_jsonl
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.formatting import FORMATTERS
 from tinker_workflows.evaluation.rendering import Renderer
-from tinker_workflows.training.configs import EvalConfig, Loss, Target, TrainerConfig
+from tinker_workflows.training.configs import EvalConfig, Loss, OptimizerSettings, Target, TrainerConfig
 from tinker_workflows.training.trainer import TinkerRLTrainer
 
 
@@ -66,7 +67,8 @@ async def run(args: argparse.Namespace) -> None:
     config = TrainerConfig(
         model=args.model, rank=args.rank, steps=args.steps, groups_per_step=args.groups_per_step,
         group_size=args.group_size, max_tokens=args.max_tokens, temperature=args.temperature,
-        loss=args.loss, learning_rate=args.learning_rate, targets=tuple(args.targets),
+        loss=args.loss, targets=tuple(args.targets),
+        optimizer=OptimizerSettings(params=AdamParams(learning_rate=args.learning_rate)),
         concurrency=args.concurrency, seed=args.seed,
     )
     evaluation = EvalConfig(

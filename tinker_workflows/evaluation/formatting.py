@@ -111,9 +111,3 @@ BOXED = BoxedFormatter()
 FINAL_LINE = FinalLineFormatter()
 FORMATTERS: dict[str, Formatter] = {"boxed": BOXED, "final-line": FINAL_LINE}
 last_box = BOXED.extract_answer
-
-
-def first_correct_box(
-    tokens: list[int], gold_answer: str, decode_visible: Callable[[list[int]], str],
-) -> int | None:
-    return BOXED.first_correct_token(tokens, gold_answer, decode_visible)

@@ -2,7 +2,6 @@
 
 from .benchmarks import load_jsonl as load_dataset
 from .formatting import BOXED
-from .formatting import first_correct_box as first_correct_box
 from .formatting import last_box as last_box
 from .rendering import default_few_shot
 from .rendering import load_few_shot as load_few_shot

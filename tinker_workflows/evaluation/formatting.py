@@ -2,69 +2,43 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from typing import ClassVar
 
 from math_verify import parse, verify
-
-BOX_START = r"\boxed{"
-
-
-def format_box(answer: str) -> str:
-    return BOX_START + answer + "}"
-
-
-def box_at(text: str, start: int) -> tuple[str | None, int | None]:
-    """Return the content and exclusive end of the box at the given offset."""
-    start += len(BOX_START)
-    depth = 1
-    for end in range(start, len(text)):
-        depth += (text[end] == "{") - (text[end] == "}")
-        if depth == 0:
-            return text[start:end], end + 1
-    return None, None
-
-
-def last_box(text: str) -> str | None:
-    start = text.rfind(BOX_START)
-    return box_at(text, start)[0] if start >= 0 else None
-
-
-def last_line(text: str) -> str | None:
-    lines = text.strip().splitlines()
-    return lines[-1].strip().strip("$") if lines else None
 
 
 def matches(answer: str | None, gold: str) -> bool:
     return bool(answer is not None and verify(parse(f"${gold}$"), parse(f"${answer}$")))
 
 
-def first_correct_box_end(text: str, gold: str) -> int | None:
-    start = 0
-    while (start := text.find(BOX_START, start)) >= 0:
-        _, end = box_at(text, start)
-        if end is not None and matches(last_box(text[:end]), gold):
-            return end
-        start += len(BOX_START)
-    return None
+class Formatter(ABC):
+    """Describe an answer format and grade answers extracted from it."""
 
+    prompt_suffix: ClassVar[str]
+    answer_separator: ClassVar[str] = "\n"
+    timing_metric: ClassVar[str | None] = None
 
-@dataclass(frozen=True)
-class Formatter:
-    prompt_suffix: str
-    extract_answer: Callable[[str], str | None]
-    format_answer: Callable[[str], str] = str
-    first_correct_end: Callable[[str, str], int | None] | None = None
-    timing_metric: str | None = None
+    @abstractmethod
+    def extract_answer(self, text: str) -> str | None:
+        """Read the answer from a visible completion."""
+
+    def format_answer(self, answer: str) -> str:
+        return answer
 
     def grade(self, text: str, gold: str) -> tuple[str | None, bool]:
         answer = self.extract_answer(text)
         return answer, matches(answer, gold)
 
+    def first_correct_end(self, text: str, gold: str) -> int | None:
+        """Return the end of the first correct answer, if timing is supported."""
+        return None
+
     def first_correct_token(
         self, tokens: list[int], gold: str, decode_visible: Callable[[list[int]], str],
     ) -> int | None:
-        if self.first_correct_end is None:
+        if self.timing_metric is None:
             return None
         visible = decode_visible(tokens)
         end = self.first_correct_end(visible, gold)
@@ -83,21 +57,60 @@ class Formatter:
     def validation_metrics(
         self, tokens: list[int], gold: str, decode_visible: Callable[[list[int]], str], budgets: Iterable[int],
     ) -> dict[int, dict[str, int | None]]:
-        if self.timing_metric is None:
+        metric = self.timing_metric
+        if metric is None:
             return {}
         first = self.first_correct_token(tokens, gold, decode_visible)
         return {
-            budget: {self.timing_metric: first if first is not None and first <= budget else None}
+            budget: {metric: first if first is not None and first <= budget else None}
             for budget in budgets
         }
 
 
-BOXED = Formatter(
-    r" Write your answer in \boxed{} format.", last_box, format_box,
-    first_correct_end=first_correct_box_end, timing_metric="first_correct_box",
-)
-FINAL_LINE = Formatter("\nPut only the final answer on the last line.", last_line)
-FORMATTERS = {"boxed": BOXED, "final-line": FINAL_LINE}
+class BoxedFormatter(Formatter):
+    prompt_suffix = r" Write your answer in \boxed{} format."
+    answer_separator = " "
+    timing_metric = "first_correct_box"
+    _box_start = r"\boxed{"
+
+    def format_answer(self, answer: str) -> str:
+        return self._box_start + answer + "}"
+
+    def extract_answer(self, text: str) -> str | None:
+        start = text.rfind(self._box_start)
+        return self._box_at(text, start)[0] if start >= 0 else None
+
+    def first_correct_end(self, text: str, gold: str) -> int | None:
+        start = 0
+        while (start := text.find(self._box_start, start)) >= 0:
+            _, end = self._box_at(text, start)
+            if end is not None and matches(self.extract_answer(text[:end]), gold):
+                return end
+            start += len(self._box_start)
+        return None
+
+    def _box_at(self, text: str, start: int) -> tuple[str | None, int | None]:
+        start += len(self._box_start)
+        depth = 1
+        for end in range(start, len(text)):
+            depth += (text[end] == "{") - (text[end] == "}")
+            if depth == 0:
+                return text[start:end], end + 1
+        return None, None
+
+
+class FinalLineFormatter(Formatter):
+    prompt_suffix = "\nPut only the final answer on the last line."
+
+    def extract_answer(self, text: str) -> str | None:
+        lines = text.strip().splitlines()
+        return lines[-1].strip().strip("$") if lines else None
+
+
+BOXED = BoxedFormatter()
+FINAL_LINE = FinalLineFormatter()
+FORMATTERS: dict[str, Formatter] = {"boxed": BOXED, "final-line": FINAL_LINE}
+last_box = BOXED.extract_answer
 
 
 def first_correct_box(

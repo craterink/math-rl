@@ -48,10 +48,9 @@ def default_few_shot(formatter: Formatter) -> list[Message]:
         "Let's spell the word out and number all the letters: 1) s 2) t 3) r 4) a 5) w 6) b 7) e 8) r 9) r 10) y. "
         "We have r's at positions 3, 8, and 9."
     )
-    separator = " " if formatter is BOXED else "\n"
     return [
         {"role": "user", "content": question + formatter.prompt_suffix},
-        {"role": "assistant", "content": explanation + separator + formatter.format_answer("3")},
+        {"role": "assistant", "content": explanation + formatter.answer_separator + formatter.format_answer("3")},
     ]
 
 

@@ -3,6 +3,7 @@ import argparse
 import asyncio
 import json
 import random
+from functools import partial
 from pathlib import Path
 from statistics import mean
 from time import monotonic
@@ -10,28 +11,11 @@ from time import monotonic
 import tinker
 from transformers import AutoTokenizer
 
-from datasets import load_dataset
-from tinker_workflows.evaluation.protocol import SUFFIX, grade_visible, last_box
+from tinker_workflows.evaluation.benchmarks import load_benchmark
+from tinker_workflows.evaluation.protocol import SUFFIX, first_correct_box, grade_visible
 
 MODEL = "thinkingmachines/Inkling-2-Mini:peft:65536:free"
 TARGETS = ("mlp", "attn", "unembed")
-
-
-def math_rows(level):
-    data = load_dataset(
-        "DigitalLearningGmbH/MATH-lighteval", "default", split="train",
-        revision="0530c78699ea5e8eb5530600900e1f328b48acad",
-    )
-    rows = []
-    seen = set()
-    for index, item in enumerate(data):
-        if item["level"] != f"Level {level}" or item["problem"] in seen:
-            continue
-        gold = last_box(item["solution"])
-        if gold:
-            seen.add(item["problem"])
-            rows.append(dict(eval_index=index, question=item["problem"], gold_answer=gold))
-    return rows
 
 
 def training_datum(prompt, sequence, advantage):
@@ -66,32 +50,9 @@ def visible_text(tokenizer, tokens):
     return decoded.rpartition("<|content_text|>")[2].split("<|end_message|>")[0]
 
 
-def first_correct_box(tokenizer, tokens, gold):
-    text = visible_text(tokenizer, tokens)
-    start = 0
-    while (start := text.find(r"\boxed{", start)) >= 0:
-        depth = 1
-        start += len(r"\boxed{")
-        for end in range(start, len(text)):
-            depth += (text[end] == "{") - (text[end] == "}")
-            if depth == 0:
-                prefix = text[:end + 1]
-                if grade_visible(prefix, gold)[1]:
-                    low, high = 1, len(tokens)
-                    while low < high:
-                        mid = (low + high) // 2
-                        if visible_text(tokenizer, tokens[:mid]).startswith(prefix):
-                            high = mid
-                        else:
-                            low = mid + 1
-                    return low
-                break
-    return None
-
-
 async def run(args):
     rng = random.Random(args.seed)
-    rows = math_rows(args.level)
+    rows = load_benchmark("math_lighteval", split="train", level=args.level)
     if args.steps * args.groups_per_step + args.eval_examples > len(rows):
         raise ValueError("Requested training and validation samples exceed the selected MATH level.")
     rng.shuffle(rows)
@@ -100,6 +61,7 @@ async def run(args):
     tokenizer = AutoTokenizer.from_pretrained(
         MODEL.split(":")[0], revision="5703cc202c340ac1bfcaa761345d5fd4cfc1d21c",
     )
+    decode_visible = partial(visible_text, tokenizer)
     params = tinker.SamplingParams(
         max_tokens=args.max_tokens, temperature=1.0,
         stop=[tokenizer.eos_token_id],
@@ -125,7 +87,7 @@ async def run(args):
             )
         rewards = []
         for sequence in result.sequences:
-            visible = visible_text(tokenizer, sequence.tokens)
+            visible = decode_visible(sequence.tokens)
             rewards.append(float(grade_visible(visible, row["gold_answer"])[1]))
         return prompt, result.sequences, rewards
 
@@ -135,10 +97,10 @@ async def run(args):
         with (args.run_dir / "validation.jsonl").open("a") as output:
             for row, (prompt, sequences, _) in zip(eval_rows, groups, strict=True):
                 sequence = sequences[0]
-                first = first_correct_box(tokenizer, sequence.tokens, row["gold_answer"])
+                first = first_correct_box(sequence.tokens, row["gold_answer"], decode_visible)
                 for budget in budgets:
                     tokens = sequence.tokens[:budget]
-                    correct = grade_visible(visible_text(tokenizer, tokens), row["gold_answer"])[1]
+                    correct = grade_visible(decode_visible(tokens), row["gold_answer"])[1]
                     errors[budget].append(int(not correct))
                     item = dict(step=step, index=row["eval_index"], prompt_tokens=len(prompt),
                                 budget=budget, tokens=len(tokens), correct=bool(correct),

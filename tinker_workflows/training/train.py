@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import random
 from collections.abc import Sequence
+from typing import get_args
 
 from transformers import AutoTokenizer
 
@@ -17,7 +18,8 @@ from tinker_workflows.data.benchmarks import BENCHMARKS, load_benchmark, load_js
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.formatting import FORMATTERS
 from tinker_workflows.evaluation.rendering import Renderer
-from tinker_workflows.training.trainer import EvalConfig, TinkerRLTrainer, TrainerConfig
+from tinker_workflows.training.configs import EvalConfig, Loss, Target, TrainerConfig
+from tinker_workflows.training.trainer import TinkerRLTrainer
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -35,14 +37,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--few-shot", default="off", metavar="NAME|off|FILE")
     parser.add_argument("--nudge", action="append", default=[])
     parser.add_argument("--rank", type=int, required=True)
-    parser.add_argument("--targets", nargs="+", choices=("mlp", "attn", "unembed"), default=("mlp", "attn", "unembed"))
+    parser.add_argument("--targets", nargs="+", choices=get_args(Target), default=("mlp", "attn", "unembed"))
     parser.add_argument("--steps", type=int, default=4)
     parser.add_argument("--groups-per-step", type=int, default=8)
     parser.add_argument("--group-size", type=int, default=8)
     parser.add_argument("--max-tokens", type=int, default=2048)
     parser.add_argument("--temperature", type=float, default=1.0)
     parser.add_argument("--learning-rate", type=float, default=4e-5)
-    parser.add_argument("--loss", choices=("importance_sampling", "ppo", "cispo", "dro", "gspo", "stable_reinforce"),
+    parser.add_argument("--loss", choices=get_args(Loss),
                         default="importance_sampling")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--eval-dataset", type=Path, help="Independent held-out JSONL instead of splitting the source")

@@ -1,4 +1,4 @@
-"""Fine-tune a free Inkling 2 Mini LoRA policy on MATH with Tinker StableReinforce."""
+"""Train a LoRA adapter with reinforcement learning on math reasoning problems."""
 import argparse
 import asyncio
 import json
@@ -20,14 +20,14 @@ from tinker_workflows.evaluation.rendering import Renderer
 MODEL = "thinkingmachines/Inkling-2-Mini:peft:65536:free"
 DEFAULT_BENCHMARK = "math_lighteval"
 DEFAULT_LEVEL = 5
+LOSSES = ("importance_sampling", "ppo", "cispo", "dro", "gspo", "stable_reinforce")
 TARGETS = ("mlp", "attn", "unembed")
 
 
-def training_datum(prompt, sequence, advantage):
+def training_datum(prompt, sequence, advantage, *, record_stability):
     completion = sequence.tokens
-    sequence_id = sequence.sequence_id
-    if not sequence_id or not completion:
-        raise ValueError("StableReinforce requires a nonempty recorded rollout.")
+    if not completion:
+        raise ValueError("RL training requires a nonempty rollout.")
     tokens = prompt + completion
     prefix_length = len(prompt) - 1
     datum = tinker.Datum(
@@ -38,6 +38,11 @@ def training_datum(prompt, sequence, advantage):
             "advantages": [0.0] * prefix_length + [advantage] * len(completion),
         },
     )
+    if not record_stability:
+        return datum
+    sequence_id = sequence.sequence_id
+    if not sequence_id:
+        raise ValueError("The selected loss requires recorded rollout provenance.")
     return datum.with_provenance(
         model_input=[
             tinker.PromptProvenanceSpan(sequence_id=sequence_id, offset=0, length=len(prompt)),
@@ -90,12 +95,13 @@ async def run(args):
     validation_params = tinker.SamplingParams(
         max_tokens=max(budgets), temperature=1.0, stop=[tokenizer.eos_token_id], seed=args.seed,
     )
+    record_stability = args.loss == "stable_reinforce"
     formatter = FORMATTERS[args.answer_format]
     examples = load_few_shot(args.few_shot, Path.cwd(), formatter)
     renderer = Renderer(formatter, few_shot=examples, nudges=args.nudge)
     concurrency = asyncio.Semaphore(16)
     args.run_dir.mkdir(parents=True, exist_ok=False)
-    settings = {**vars(args), "run_dir": str(args.run_dir), "model": MODEL, "loss": "stable_reinforce",
+    settings = {**vars(args), "run_dir": str(args.run_dir), "model": MODEL,
                 "experiment_config": str(args.experiment_config) if args.experiment_config else None,
                 "validation_indices": [row["eval_index"] for row in eval_rows]}
     (args.run_dir / "config.json").write_text(json.dumps(settings, indent=2, default=str) + "\n")
@@ -167,7 +173,7 @@ async def run(args):
             train_mlp="mlp" in args.targets, train_attn="attn" in args.targets,
             train_unembed="unembed" in args.targets,
         )
-        sampler = await trainer.save_weights_and_get_sampling_client(record_stability_info=True)
+        sampler = await trainer.save_weights_and_get_sampling_client(record_stability_info=record_stability)
 
         def record(**metrics):
             line = json.dumps(metrics, allow_nan=False)
@@ -187,17 +193,19 @@ async def run(args):
                 rewards.extend(group_rewards)
                 if 0 < group_reward < 1:
                     for sequence, reward in zip(sequences, group_rewards, strict=True):
-                        datums.append(training_datum(prompt, sequence, reward - group_reward))
+                        datums.append(training_datum(
+                            prompt, sequence, reward - group_reward, record_stability=record_stability,
+                        ))
                         sampled_tokens += len(sequence.tokens)
             update_start = monotonic()
             loss = None
             if datums:
-                result = await trainer.forward_backward(datums, loss_fn="stable_reinforce")
+                result = await trainer.forward_backward(datums, loss_fn=args.loss)
                 loss = float(result.metrics["loss:sum"]) / sampled_tokens
                 await trainer.optim_step(tinker.AdamParams(learning_rate=args.learning_rate))
                 update_seconds = monotonic() - update_start
                 optimizer_updates += 1
-                sampler = await trainer.save_weights_and_get_sampling_client(record_stability_info=True)
+                sampler = await trainer.save_weights_and_get_sampling_client(record_stability_info=record_stability)
 
             step = index + 1
             eval_error = await held_out(sampler, step) if step % args.eval_every == 0 or step == args.steps else None
@@ -239,6 +247,8 @@ def parse_args(argv=None):
     parser.add_argument("--eval-examples", type=int, default=32)
     parser.add_argument("--eval-every", type=int, default=2)
     parser.add_argument("--max-tokens", type=int, default=2048)
+    parser.add_argument("--loss", choices=LOSSES, default="stable_reinforce",
+                        help="Tinker policy-gradient loss")
     parser.add_argument("--rank", type=int, default=16)
     parser.add_argument("--learning-rate", type=float, default=4e-5)
     parser.add_argument("--seed", type=int, default=0)

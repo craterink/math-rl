@@ -4,28 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from inspect import isawaitable
-from typing import TYPE_CHECKING, Generic, TypeVar
+from typing import TYPE_CHECKING
 
+from tinker_workflows.hooks import Observer as Observer, Observers
 from tinker_workflows.training.backend import TrainingExample
 
 if TYPE_CHECKING:
     from tinker_workflows.training.trainer import RolloutGroup
-
-Event = TypeVar("Event")
-Observer = Callable[[Event], None | Awaitable[None]]
-
-
-class Observers(Generic[Event]):
-    def __init__(self) -> None:
-        self.callbacks: list[Observer[Event]] = []
-
-    async def emit(self, event: Event) -> None:
-        for callback in self.callbacks:
-            result = callback(event)
-            if isawaitable(result):
-                await result
-
 
 @dataclass(frozen=True)
 class TrainingRolloutEvent:

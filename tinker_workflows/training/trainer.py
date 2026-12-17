@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
-from dataclasses import dataclass
-from statistics import fmean
 
 from transformers import PreTrainedTokenizerBase
 
 from tinker_workflows.data.benchmarks import Problem
 from tinker_workflows.evaluation.rendering import Renderer
-from tinker_workflows.training.backend import PolicyRef, RLBackend, Rollout, SamplingParams, TrainingExample
+from tinker_workflows.training.backend import PolicyRef, RLBackend, SamplingParams, TrainingExample
 from tinker_workflows.training.configs import EvalConfig, TrainerConfig
+from tinker_workflows.training.evaluation import PolicyEvaluator, RolloutGroup as RolloutGroup
+from tinker_workflows.training.metrics import StepMetrics as StepMetrics
 from tinker_workflows.training.hooks import (
     EvaluationEvent,
     LossEvent,
@@ -21,21 +21,6 @@ from tinker_workflows.training.hooks import (
     TrainingRolloutEvent,
 )
 from tinker_workflows.training.rl_strategies import GroupRelativeStrategy, RLStrategy, assign_advantages
-
-
-@dataclass(frozen=True)
-class RolloutGroup:
-    problem: Problem
-    prompt: list[int]
-    completions: tuple[Rollout, ...]
-
-
-@dataclass(frozen=True)
-class StepMetrics:
-    step: int
-    optimizer_updates: int
-    loss: float | None = None
-    eval_accuracy: float | None = None
 
 
 class SyncRLTrainer:
@@ -58,6 +43,7 @@ class SyncRLTrainer:
         self.renderer = renderer
         self.tokenizer = tokenizer
         self.decode = decode
+        self._evaluator = PolicyEvaluator(renderer, tokenizer, decode)
         self.strategy = strategy if strategy is not None else GroupRelativeStrategy()
         self._hooks = TrainerHooks()
         stop = () if tokenizer.eos_token_id is None else (tokenizer.eos_token_id,)
@@ -78,28 +64,10 @@ class SyncRLTrainer:
     def register_after_evaluation_hook(self, callback: Observer[EvaluationEvent]) -> None:
         self._hooks.after_evaluation.callbacks.append(callback)
 
-    def _prompt(self, problem: Problem) -> list[int]:
-        messages = self.renderer.render(problem)
-        rendered = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-        return self.tokenizer.encode(rendered, add_special_tokens=False)
-
-    async def _sample_groups(
-        self, policy: PolicyRef, problems: Sequence[Problem], count: int, parameters: SamplingParams,
-    ) -> list[RolloutGroup]:
-        prompts = [self._prompt(problem) for problem in problems]
-        completions = await self.backend.sample(policy, prompts, count=count, parameters=parameters)
-        return [
-            RolloutGroup(problem, prompt, group)
-            for problem, prompt, group in zip(problems, prompts, completions, strict=True)
-        ]
-
-    def _correct(self, group: RolloutGroup, tokens: list[int]) -> bool:
-        return self.renderer.formatter.grade(self.decode(tokens), group.problem["gold_answer"])[1]
-
     def _training_examples(self, groups: Sequence[RolloutGroup]) -> list[TrainingExample]:
         examples: list[TrainingExample] = []
         for group in groups:
-            rewards = tuple(float(self._correct(group, rollout.tokens)) for rollout in group.completions)
+            rewards = tuple(float(self._evaluator.correct(group.problem, rollout)) for rollout in group.completions)
             completions = tuple(rollout.tokens for rollout in group.completions)
             advantages = assign_advantages(self.strategy, rewards, completions)
             if not any(any(row) for row in advantages):
@@ -110,9 +78,8 @@ class SyncRLTrainer:
         return examples
 
     async def _evaluate(self, step: int, policy: PolicyRef, problems: Sequence[Problem]) -> float:
-        groups = await self._sample_groups(policy, problems, 1, self._eval_sampling)
-        accuracy = fmean(self._correct(group, group.completions[0].tokens) for group in groups)
-        await self._hooks.after_evaluation.emit(EvaluationEvent(step, tuple(groups), accuracy))
+        groups, accuracy = await self._evaluator.evaluate(self.backend, policy, problems, self._eval_sampling)
+        await self._hooks.after_evaluation.emit(EvaluationEvent(step, groups, accuracy))
         return accuracy
 
     async def train(
@@ -129,7 +96,7 @@ class SyncRLTrainer:
 
         for step in range(1, config.steps + 1):
             batch = train_problems[(step - 1) * width:step * width]
-            groups = await self._sample_groups(policy, batch, config.group_size, self._train_sampling)
+            groups = await self._evaluator.sample_groups(self.backend, policy, batch, config.group_size, self._train_sampling)
             for group in groups:
                 await self._hooks.training_rollout.emit(TrainingRolloutEvent(step, group))
             examples = self._training_examples(groups)

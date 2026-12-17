@@ -59,13 +59,14 @@ python -m tinker_workflows.training.train --backend modal \
   --model Qwen/Qwen3-0.6B --benchmark gsm8k --split train \
   --rank 8 --targets attn --steps 4 --groups-per-step 4 --group-size 4 \
   --max-tokens 512 --eval-examples 16 --eval-every 2 \
-  --response-start '</think>' --output modal-training.jsonl
+  --thinking off --output modal-training.jsonl
 ```
 
 Modal currently supports AdamW and `importance_sampling`. Training sampling
 needs a positive temperature. Use `--top-p` and `--top-k` for training draws,
 or `--eval-top-p` and `--eval-top-k` for held-out draws. On Modal,
 `--concurrency` sets the number of completions generated together on the GPU.
+Use `--thinking` to select a mode on chat templates that support it.
 Target names map to the usual Hugging Face
 attention, MLP, and output projections. Use a model with the selected
 projections. Modal handles GPU execution, while the CLI loads the tokenizer

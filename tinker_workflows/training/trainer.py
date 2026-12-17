@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from statistics import fmean
 
@@ -12,6 +12,14 @@ from tinker_workflows.data.benchmarks import Problem
 from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.training.backend import PolicyRef, RLBackend, Rollout, SamplingParams, TrainingExample
 from tinker_workflows.training.configs import EvalConfig, TrainerConfig
+from tinker_workflows.training.hooks import (
+    EvaluationEvent,
+    LossEvent,
+    Observer,
+    SnapshotEvent,
+    TrainerHooks,
+    TrainingRolloutEvent,
+)
 from tinker_workflows.training.rl_strategies import GroupRelativeStrategy, RLStrategy, assign_advantages
 
 
@@ -51,9 +59,24 @@ class SyncRLTrainer:
         self.tokenizer = tokenizer
         self.decode = decode
         self.strategy = strategy if strategy is not None else GroupRelativeStrategy()
+        self._hooks = TrainerHooks()
         stop = () if tokenizer.eos_token_id is None else (tokenizer.eos_token_id,)
         self._train_sampling = SamplingParams(config.max_tokens, config.temperature, stop)
         self._eval_sampling = SamplingParams(evaluation.max_tokens, evaluation.temperature, stop, seed=config.seed)
+
+    def register_training_rollout_hook(
+        self, callback: Observer[TrainingRolloutEvent],
+    ) -> None:
+        self._hooks.training_rollout.callbacks.append(callback)
+
+    def register_after_loss_hook(self, callback: Observer[LossEvent]) -> None:
+        self._hooks.after_loss.callbacks.append(callback)
+
+    def register_after_snapshot_hook(self, callback: Observer[SnapshotEvent]) -> None:
+        self._hooks.after_snapshot.callbacks.append(callback)
+
+    def register_after_evaluation_hook(self, callback: Observer[EvaluationEvent]) -> None:
+        self._hooks.after_evaluation.callbacks.append(callback)
 
     def _prompt(self, problem: Problem) -> list[int]:
         messages = self.renderer.render(problem)
@@ -81,14 +104,16 @@ class SyncRLTrainer:
             advantages = assign_advantages(self.strategy, rewards, completions)
             if not any(any(row) for row in advantages):
                 continue
-            for rollout, credit in zip(group.completions, advantages, strict=True):
+            for rollout, assigned in zip(group.completions, advantages, strict=True):
                 if rollout.tokens:
-                    examples.append(TrainingExample(group.prompt, rollout, credit))
+                    examples.append(TrainingExample(group.prompt, rollout, assigned))
         return examples
 
-    async def _evaluate(self, policy: PolicyRef, problems: Sequence[Problem]) -> float:
+    async def _evaluate(self, step: int, policy: PolicyRef, problems: Sequence[Problem]) -> float:
         groups = await self._sample_groups(policy, problems, 1, self._eval_sampling)
-        return fmean(self._correct(group, group.completions[0].tokens) for group in groups)
+        accuracy = fmean(self._correct(group, group.completions[0].tokens) for group in groups)
+        await self._hooks.after_evaluation.emit(EvaluationEvent(step, tuple(groups), accuracy))
+        return accuracy
 
     async def train(
         self, train_problems: Sequence[Problem], eval_problems: Sequence[Problem],
@@ -99,21 +124,28 @@ class SyncRLTrainer:
 
         policy = self.backend.current_policy
         optimizer_updates = 0
-        yield StepMetrics(step=0, optimizer_updates=0, eval_accuracy=await self._evaluate(policy, eval_problems))
+        await self._hooks.after_snapshot.emit(SnapshotEvent(0, 0, self.backend.save_checkpoint))
+        yield StepMetrics(step=0, optimizer_updates=0, eval_accuracy=await self._evaluate(0, policy, eval_problems))
 
         for step in range(1, config.steps + 1):
             batch = train_problems[(step - 1) * width:step * width]
             groups = await self._sample_groups(policy, batch, config.group_size, self._train_sampling)
+            for group in groups:
+                await self._hooks.training_rollout.emit(TrainingRolloutEvent(step, group))
             examples = self._training_examples(groups)
             loss = None
             if examples:
-                update = await self.backend.update(examples)
+                async def report_loss(loss: float, metrics: Mapping[str, float]) -> None:
+                    await self._hooks.after_loss.emit(LossEvent(step, tuple(groups), tuple(examples), metrics, loss))
+
+                update = await self.backend.update(examples, after_loss=report_loss)
                 policy = update.policy
                 loss = update.loss
                 optimizer_updates += 1
+                await self._hooks.after_snapshot.emit(SnapshotEvent(step, optimizer_updates, self.backend.save_checkpoint))
             accuracy = None
             if step % self.evaluation.every == 0 or step == config.steps:
-                accuracy = await self._evaluate(policy, eval_problems)
+                accuracy = await self._evaluate(step, policy, eval_problems)
             yield StepMetrics(step, optimizer_updates, loss, accuracy)
 
 

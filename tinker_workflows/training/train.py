@@ -7,6 +7,7 @@ import asyncio
 from contextlib import aclosing, nullcontext
 from dataclasses import asdict
 import json
+from math import isfinite
 from pathlib import Path
 import random
 from collections.abc import Sequence
@@ -33,7 +34,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     source.add_argument("--dataset", type=Path, help="JSONL math questions")
     parser.add_argument("--split", help="Benchmark split")
     parser.add_argument("--level", type=int, choices=range(1, 6), help="Benchmark difficulty level")
-    parser.add_argument("--model", required=True, help="Tinker base model ID")
+    parser.add_argument("--backend", choices=("tinker", "modal"), default="tinker")
+    parser.add_argument("--model", required=True, help="Tinker or Hugging Face base model ID")
     parser.add_argument("--tokenizer", help="Hugging Face tokenizer ID or local path; defaults to the base model")
     parser.add_argument(
         "--response-start", help="Require this marker and grade text after its last occurrence",
@@ -63,6 +65,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.dataset and (args.level is not None or args.split):
         parser.error("--split and --level require --benchmark")
+    if args.backend == "modal":
+        if args.loss != "importance_sampling" or not args.temperature > 0:
+            parser.error("The Modal backend requires importance_sampling and a positive training temperature")
+        if args.rank < 1 or not isfinite(args.learning_rate) or args.learning_rate <= 0:
+            parser.error("Use a positive rank and finite positive learning rate")
     if args.eval_examples < 1:
         parser.error("--eval-examples must be positive")
     return args
@@ -72,11 +79,6 @@ async def run(args: argparse.Namespace) -> None:
     config = TrainerConfig(
         steps=args.steps, groups_per_step=args.groups_per_step, group_size=args.group_size,
         max_tokens=args.max_tokens, temperature=args.temperature, seed=args.seed,
-    )
-    backend_config = TinkerBackendConfig(
-        model=args.model, rank=args.rank, loss=args.loss, targets=tuple(args.targets),
-        optimizer=OptimizerSettings(params=AdamParams(learning_rate=args.learning_rate)),
-        concurrency=args.concurrency, seed=args.seed,
     )
     evaluation = EvalConfig(
         max_tokens=args.eval_max_tokens if args.eval_max_tokens is not None else config.max_tokens,
@@ -110,8 +112,22 @@ async def run(args: argparse.Namespace) -> None:
     decode = make_response_decoder(
         tokenizer, response_start=args.response_start, response_end=args.response_end,
     )
+    if args.backend == "modal":
+        from tinker_workflows.training.modal_backend import ModalBackendConfig, ModalRLBackend
+
+        context = ModalRLBackend.open(
+            ModalBackendConfig(args.model, args.rank, args.learning_rate, tuple(args.targets), args.seed),
+        )
+    else:
+        backend_config = TinkerBackendConfig(
+            model=args.model, rank=args.rank, loss=args.loss, targets=tuple(args.targets),
+            optimizer=OptimizerSettings(params=AdamParams(learning_rate=args.learning_rate)),
+            concurrency=args.concurrency, seed=args.seed,
+        )
+        context = TinkerRLBackend.open(backend_config)
+
     with args.output.open("x") if args.output else nullcontext() as output:
-        async with TinkerRLBackend.open(backend_config) as backend:
+        async with context as backend:
             trainer = SyncRLTrainer(backend, config, evaluation, renderer, tokenizer, decode)
             async with aclosing(trainer.train(train_problems, eval_problems)) as steps:
                 async for metrics in steps:

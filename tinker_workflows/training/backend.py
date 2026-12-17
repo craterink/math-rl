@@ -59,7 +59,7 @@ class RLBackend(Protocol):
     async def sample(
         self, policy: PolicyRef, prompts: Sequence[list[int]], *, count: int, parameters: SamplingParams,
     ) -> list[tuple[Rollout, ...]]:
-        """Return one completion group per prompt in input order."""
+        """Draw `count` completions per prompt and return groups in prompt order."""
         ...
 
     async def update(self, examples: Sequence[TrainingExample]) -> UpdateResult: ...

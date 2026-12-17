@@ -14,7 +14,6 @@ from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.training.backend import PolicyRef, RLBackend, Rollout, SamplingParams, TrainingExample
 from tinker_workflows.training.configs import EvalConfig, TrainerConfig
 from tinker_workflows.training.hooks import (
-    CreditEvent,
     EvaluationEvent,
     LossEvent,
     Observer,
@@ -76,9 +75,6 @@ class SyncRLTrainer:
     def register_reward_hook(self, callback: Transform[RewardEvent, tuple[float, ...]]) -> None:
         self._hooks.reward.callbacks.append(callback)
 
-    def register_credit_hook(self, callback: Transform[CreditEvent, tuple[float, ...]]) -> None:
-        self._hooks.credit.callbacks.append(callback)
-
     def register_after_loss_hook(self, callback: Observer[LossEvent]) -> None:
         self._hooks.after_loss.callbacks.append(callback)
 
@@ -108,7 +104,6 @@ class SyncRLTrainer:
 
     async def _training_examples(self, step: int, groups: Sequence[RolloutGroup]) -> list[TrainingExample]:
         examples: list[TrainingExample] = []
-        has_credit = False
         for group in groups:
             correct = tuple(self._correct(group, rollout.tokens) for rollout in group.completions)
             rewards = await self._hooks.reward.apply(RewardEvent(step, group, correct), tuple(map(float, correct)))
@@ -116,16 +111,12 @@ class SyncRLTrainer:
                 raise ValueError("Reward hooks must return one finite reward for each rollout.")
             completions = tuple(rollout.tokens for rollout in group.completions)
             advantages = assign_advantages(self.strategy, rewards, completions)
-            if min(rewards) == max(rewards) and not any(any(row) for row in advantages):
+            if not any(any(row) for row in advantages):
                 continue
-            for index, (rollout, assigned) in enumerate(zip(group.completions, advantages, strict=True)):
-                credit = await self._hooks.credit.apply(CreditEvent(step, group, index), assigned)
-                if len(credit) != len(rollout.tokens) or not all(map(isfinite, credit)):
-                    raise ValueError("Credit hooks must return one finite advantage for each completion token.")
-                has_credit = has_credit or any(credit)
+            for rollout, assigned in zip(group.completions, advantages, strict=True):
                 if rollout.tokens:
-                    examples.append(TrainingExample(group.prompt, rollout, credit))
-        return examples if has_credit else []
+                    examples.append(TrainingExample(group.prompt, rollout, assigned))
+        return examples
 
     async def _evaluate(self, step: int, policy: PolicyRef, problems: Sequence[Problem]) -> float:
         groups = await self._sample_groups(policy, problems, 1, self._eval_sampling)

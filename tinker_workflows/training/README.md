@@ -44,7 +44,6 @@ Callbacks run in registration order and can be sync or async.
 | --- | --- |
 | Training rollout | After sampling. Receives the rollout group for each problem. |
 | Reward | Before advantage assignment. Can adjust one reward per rollout. |
-| Credit | After advantage assignment. Can adjust one advantage per sampled token. |
 | After loss | After forward/backward and before the optimizer step. |
 | After snapshot | At step zero and after each optimizer update and sampler refresh. |
 | After evaluation | After scoring. Receives the held-out rollouts and accuracy. |

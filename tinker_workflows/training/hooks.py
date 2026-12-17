@@ -54,13 +54,6 @@ class RewardEvent:
 
 
 @dataclass(frozen=True)
-class CreditEvent:
-    step: int
-    group: RolloutGroup
-    completion_index: int
-
-
-@dataclass(frozen=True)
 class LossEvent:
     step: int
     groups: tuple[RolloutGroup, ...]
@@ -89,7 +82,6 @@ class TrainerHooks:
     def __init__(self) -> None:
         self.training_rollout = Observers[TrainingRolloutEvent]()
         self.reward = Transforms[RewardEvent, tuple[float, ...]]()
-        self.credit = Transforms[CreditEvent, tuple[float, ...]]()
         self.after_loss = Observers[LossEvent]()
         self.after_snapshot = Observers[SnapshotEvent]()
         self.after_evaluation = Observers[EvaluationEvent]()

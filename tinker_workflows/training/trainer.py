@@ -15,7 +15,8 @@ from tinker_workflows.data.benchmarks import Problem
 from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.training.configs import EvalConfig, TrainerConfig
 from tinker_workflows.training.rl_strategies import GroupRelativeStrategy, RLStrategy, assign_advantages
-from tinker_workflows.training.validation import validate_inputs, validate_rollout_provenance
+from tinker_workflows.training.validation import validate_rollout_provenance
+from tinker_workflows.utils import validate_inputs
 
 @dataclass(frozen=True)
 class RolloutGroup:

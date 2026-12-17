@@ -12,4 +12,6 @@ The CLI's `--learning-rate` sets AdamW's step size. Python callers can pass `Opt
 
 The default `GroupRelativeStrategy` centers rewards within each rollout group. Pass an [`RLStrategy`](rl_strategies.py) as `TinkerRLTrainer(..., strategy=...)` to assign different per-token advantages.
 
+Choose a built-in Tinker loss by name or give `TrainerConfig.loss` an [`RLLoss`](rl_loss.py) that defines how to pack its training data.
+
 The CLI reserves a seeded holdout from the chosen benchmark or JSONL by default. Use `--eval-dataset` for a separate holdout. Each metric line contains the batch number, cumulative optimizer updates, optional loss, and optional held-out accuracy. The runner evaluates before training, at the configured interval, and after the last batch.

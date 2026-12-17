@@ -6,7 +6,6 @@ import asyncio
 from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass
 from statistics import fmean
-from typing import cast
 
 import tinker
 from transformers import PreTrainedTokenizerBase
@@ -14,8 +13,9 @@ from transformers import PreTrainedTokenizerBase
 from tinker_workflows.data.benchmarks import Problem
 from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.training.configs import EvalConfig, TrainerConfig
+from tinker_workflows.training.rl_loss import RLLoss, TinkerRLLoss
 from tinker_workflows.training.rl_strategies import GroupRelativeStrategy, RLStrategy, assign_advantages
-from tinker_workflows.utils import validate_inputs
+
 
 @dataclass(frozen=True)
 class RolloutGroup:
@@ -30,49 +30,6 @@ class StepMetrics:
     optimizer_updates: int
     loss: float | None = None
     eval_accuracy: float | None = None
-
-
-def validate_rollout_provenance(
-    prompt: list[int],
-    rollout: tinker.SampledSequence,
-    advantages: Sequence[float],
-    *,
-    record_stability: bool,
-) -> None:
-    if record_stability and not rollout.sequence_id:
-        raise ValueError("The selected loss requires recorded rollout provenance.")
-
-
-@validate_inputs(validate_rollout_provenance)
-def training_datum(
-    prompt: list[int],
-    rollout: tinker.SampledSequence,
-    advantages: Sequence[float],
-    *,
-    record_stability: bool,
-) -> tinker.Datum:
-    tokens = prompt + rollout.tokens
-    prefix = len(prompt) - 1
-    datum = tinker.Datum(
-        model_input=tinker.ModelInput.from_ints(tokens[:-1]),
-        loss_fn_inputs={
-            "target_tokens": tokens[1:],
-            "logprobs": [0.0] * prefix + rollout.logprobs,
-            "advantages": [0.0] * prefix + list(advantages),
-        },
-    )
-    if not record_stability:
-        return datum
-    sequence_id = cast(str, rollout.sequence_id)  # Checked before building the datum.
-    prompt_span = tinker.PromptProvenanceSpan
-    sample_span = tinker.SampledProvenanceSpan
-    model_spans = [prompt_span(sequence_id=sequence_id, offset=0, length=len(prompt))]
-    if len(rollout.tokens) > 1:
-        model_spans.append(sample_span(sequence_id=sequence_id, offset=0, length=len(rollout.tokens) - 1))
-    loss_spans = [sample_span(sequence_id=sequence_id, offset=0, length=len(rollout.tokens))]
-    if prefix:
-        loss_spans.insert(0, prompt_span(sequence_id=sequence_id, offset=1, length=prefix))
-    return datum.with_provenance(model_input=model_spans, loss_fn_inputs=loss_spans)
 
 
 class TinkerRLTrainer:
@@ -94,7 +51,7 @@ class TinkerRLTrainer:
         self.tokenizer = tokenizer
         self.decode = decode
         self.strategy = strategy if strategy is not None else GroupRelativeStrategy()
-        self._record_stability = config.loss == "stable_reinforce"
+        self.loss: RLLoss = TinkerRLLoss(config.loss) if isinstance(config.loss, str) else config.loss
         stop = [tokenizer.eos_token_id] if tokenizer.eos_token_id is not None else None
         self._train_sampling = tinker.SamplingParams(
             max_tokens=config.max_tokens, temperature=config.temperature, stop=stop,
@@ -131,9 +88,7 @@ class TinkerRLTrainer:
             for rollout, credit in zip(group.completions, advantages, strict=True):
                 if rollout.tokens:
                     token_count += len(rollout.tokens)
-                    datums.append(training_datum(
-                        group.prompt, rollout, credit, record_stability=self._record_stability,
-                    ))
+                    datums.append(self.loss.pack_training_datum(group.prompt, rollout, credit))
         return datums, token_count
 
     async def _evaluate(self, sampler: tinker.SamplingClient, problems: Sequence[Problem]) -> float:
@@ -153,7 +108,9 @@ class TinkerRLTrainer:
                 train_mlp="mlp" in config.targets, train_attn="attn" in config.targets,
                 train_unembed="unembed" in config.targets, optimizer=config.optimizer.algorithm,
             )
-            sampler = await client.save_weights_and_get_sampling_client(record_stability_info=self._record_stability)
+            sampler = await client.save_weights_and_get_sampling_client(
+                record_stability_info=self.loss.requires_rollout_provenance,
+            )
             optimizer_updates = 0
             yield StepMetrics(step=0, optimizer_updates=0, eval_accuracy=await self._evaluate(sampler, eval_problems))
 
@@ -165,12 +122,12 @@ class TinkerRLTrainer:
                 datums, token_count = self._assemble_training_datums(groups)
                 loss = None
                 if datums:
-                    result = await client.forward_backward(datums, loss_fn=config.loss)
+                    result = await client.forward_backward(datums, loss_fn=self.loss.name)
                     loss = float(result.metrics["loss:sum"]) / token_count
                     await client.optim_step(config.optimizer.params)
                     optimizer_updates += 1
                     sampler = await client.save_weights_and_get_sampling_client(
-                        record_stability_info=self._record_stability,
+                        record_stability_info=self.loss.requires_rollout_provenance,
                     )
                 accuracy = None
                 if step % self.evaluation.every == 0 or step == config.steps:

@@ -1,0 +1,72 @@
+"""Tinker loss selection and packing for a sampled completion."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Literal, Protocol, cast
+
+import tinker
+
+from tinker_workflows.utils import validate_inputs
+
+Loss = Literal["importance_sampling", "ppo", "cispo", "dro", "gspo", "stable_reinforce"]
+
+
+class RLLoss(Protocol):
+    """Describe a Tinker loss and the training input it consumes."""
+
+    @property
+    def name(self) -> Loss: ...
+
+    @property
+    def requires_rollout_provenance(self) -> bool: ...
+
+    def pack_training_datum(
+        self, prompt: list[int], rollout: tinker.SampledSequence, advantages: Sequence[float],
+    ) -> tinker.Datum: ...
+
+
+def _validate_rollout_provenance(
+    self: TinkerRLLoss, prompt: list[int], rollout: tinker.SampledSequence, advantages: Sequence[float],
+) -> None:
+    if self.requires_rollout_provenance and not rollout.sequence_id:
+        raise ValueError("The selected loss requires recorded rollout provenance.")
+
+
+@dataclass(frozen=True)
+class TinkerRLLoss:
+    """Pack token targets and per-token advantages for a built-in Tinker RL loss."""
+
+    name: Loss
+
+    @property
+    def requires_rollout_provenance(self) -> bool:
+        return self.name == "stable_reinforce"
+
+    @validate_inputs(_validate_rollout_provenance)
+    def pack_training_datum(
+        self, prompt: list[int], rollout: tinker.SampledSequence, advantages: Sequence[float],
+    ) -> tinker.Datum:
+        tokens = prompt + rollout.tokens
+        prefix = len(prompt) - 1
+        datum = tinker.Datum(
+            model_input=tinker.ModelInput.from_ints(tokens[:-1]),
+            loss_fn_inputs={
+                "target_tokens": tokens[1:],
+                "logprobs": [0.0] * prefix + rollout.logprobs,
+                "advantages": [0.0] * prefix + list(advantages),
+            },
+        )
+        if not self.requires_rollout_provenance:
+            return datum
+        sequence_id = cast(str, rollout.sequence_id)  # Checked before building the datum.
+        prompt_span = tinker.PromptProvenanceSpan
+        sample_span = tinker.SampledProvenanceSpan
+        model_spans = [prompt_span(sequence_id=sequence_id, offset=0, length=len(prompt))]
+        if len(rollout.tokens) > 1:
+            model_spans.append(sample_span(sequence_id=sequence_id, offset=0, length=len(rollout.tokens) - 1))
+        loss_spans = [sample_span(sequence_id=sequence_id, offset=0, length=len(rollout.tokens))]
+        if prefix:
+            loss_spans.insert(0, prompt_span(sequence_id=sequence_id, offset=1, length=prefix))
+        return datum.with_provenance(model_input=model_spans, loss_fn_inputs=loss_spans)

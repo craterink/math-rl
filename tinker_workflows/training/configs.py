@@ -8,7 +8,8 @@ from typing import Literal
 
 from tinker.types import AdamOptimizerConfig, AdamParams, OptimizerConfig, OptimParams
 
-Loss = Literal["importance_sampling", "ppo", "cispo", "dro", "gspo", "stable_reinforce"]
+from tinker_workflows.training.rl_loss import Loss, RLLoss
+
 Target = Literal["mlp", "attn", "unembed"]
 
 
@@ -30,7 +31,7 @@ class TrainerConfig:
     group_size: int = 8
     max_tokens: int = 2048
     temperature: float = 1.0
-    loss: Loss = "importance_sampling"
+    loss: Loss | RLLoss = "importance_sampling"
     optimizer: OptimizerSettings = field(default_factory=OptimizerSettings)
     targets: tuple[Target, ...] = ("mlp", "attn", "unembed")
     concurrency: int = 16

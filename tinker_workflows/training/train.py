@@ -51,6 +51,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--group-size", type=int, default=8)
     parser.add_argument("--max-tokens", type=int, default=2048)
     parser.add_argument("--temperature", type=float, default=1.0)
+    parser.add_argument("--top-p", type=float, default=1.0)
+    parser.add_argument("--top-k", type=int, default=-1)
     parser.add_argument("--learning-rate", type=float, default=4e-5)
     parser.add_argument("--loss", choices=get_args(Loss),
                         default="importance_sampling")
@@ -59,12 +61,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--eval-examples", type=int, default=16)
     parser.add_argument("--eval-every", type=int, default=1)
     parser.add_argument("--eval-temperature", type=float, default=1.0)
+    parser.add_argument("--eval-top-p", type=float, default=1.0)
+    parser.add_argument("--eval-top-k", type=int, default=-1)
     parser.add_argument("--eval-max-tokens", type=int, help="Defaults to --max-tokens")
-    parser.add_argument("--concurrency", type=int, default=16)
+    parser.add_argument("--concurrency", type=int, default=16, help="Tinker request limit or Modal generation batch size")
     parser.add_argument("--output", type=Path, help="Also write step metrics to a new JSONL file")
     args = parser.parse_args(argv)
     if args.dataset and (args.level is not None or args.split):
         parser.error("--split and --level require --benchmark")
+    if args.concurrency < 1:
+        parser.error("--concurrency must be positive")
     if args.backend == "modal":
         if args.loss != "importance_sampling" or not args.temperature > 0:
             parser.error("The Modal backend requires importance_sampling and a positive training temperature")
@@ -79,10 +85,11 @@ async def run(args: argparse.Namespace) -> None:
     config = TrainerConfig(
         steps=args.steps, groups_per_step=args.groups_per_step, group_size=args.group_size,
         max_tokens=args.max_tokens, temperature=args.temperature, seed=args.seed,
+        top_p=args.top_p, top_k=args.top_k,
     )
     evaluation = EvalConfig(
         max_tokens=args.eval_max_tokens if args.eval_max_tokens is not None else config.max_tokens,
-        every=args.eval_every, temperature=args.eval_temperature,
+        every=args.eval_every, temperature=args.eval_temperature, top_p=args.eval_top_p, top_k=args.eval_top_k,
     )
     if args.dataset:
         problems = load_jsonl(args.dataset)
@@ -116,7 +123,7 @@ async def run(args: argparse.Namespace) -> None:
         from tinker_workflows.training.modal_backend import ModalBackendConfig, ModalRLBackend
 
         context = ModalRLBackend.open(
-            ModalBackendConfig(args.model, args.rank, args.learning_rate, tuple(args.targets), args.seed),
+            ModalBackendConfig(args.model, args.rank, args.learning_rate, tuple(args.targets), args.seed, args.concurrency),
         )
     else:
         backend_config = TinkerBackendConfig(

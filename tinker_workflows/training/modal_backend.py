@@ -35,6 +35,7 @@ class ModalBackendConfig:
     learning_rate: float
     targets: tuple[Target, ...]
     seed: int
+    sampling_batch_size: int = 16
 
 
 @app.cls(image=image, gpu="L40S", max_containers=1, scaledown_window=600,
@@ -46,6 +47,7 @@ class TrainingWorker:
     target_names: str = modal.parameter()
     seed: int = modal.parameter()
     run_id: str = modal.parameter()
+    sampling_batch_size: int = modal.parameter(default=16)
 
     @modal.enter()
     def load_model(self) -> None:
@@ -70,7 +72,7 @@ class TrainingWorker:
         optimizer = torch.optim.AdamW(
             (param for param in model.parameters() if param.requires_grad), lr=float(self.learning_rate),
         )
-        self._policy = TorchPolicy(model, optimizer)
+        self._policy = TorchPolicy(model, optimizer, self.sampling_batch_size)
         self._worker_id = uuid4().hex
         self._version = 0
         self._pending = False
@@ -149,7 +151,7 @@ class ModalRLBackend:
         async with app.run.aio():
             worker = TrainingWorker(
                 model_id=config.model, rank=config.rank, learning_rate=str(config.learning_rate),
-                target_names=targets, seed=config.seed, run_id=uuid4().hex,
+                target_names=targets, seed=config.seed, run_id=uuid4().hex, sampling_batch_size=config.sampling_batch_size,
             )
             yield cls(worker, await worker.identity.remote.aio())
 

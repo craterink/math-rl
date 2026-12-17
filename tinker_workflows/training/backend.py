@@ -27,6 +27,8 @@ class SamplingParams:
     temperature: float
     stop_tokens: tuple[int, ...] = ()
     seed: int | None = None
+    top_p: float = 1.0
+    top_k: int = -1
 
 
 @dataclass(frozen=True)
@@ -113,6 +115,7 @@ class TinkerRLBackend:
         sampling = tinker.SamplingParams(
             max_tokens=parameters.max_tokens, temperature=parameters.temperature,
             stop=list(parameters.stop_tokens) or None, seed=parameters.seed,
+            top_p=parameters.top_p, top_k=parameters.top_k,
         )
 
         async def sample_prompt(prompt: list[int]) -> tuple[Rollout, ...]:

@@ -44,6 +44,8 @@ class TrainerConfig:
     max_tokens: int = 2048
     temperature: float = 1.0
     seed: int = 0
+    top_p: float = 1.0
+    top_k: int = -1
 
     def __post_init__(self) -> None:
         _validate_trainer_config(self)
@@ -54,6 +56,8 @@ class EvalConfig:
     max_tokens: int
     every: int = 1
     temperature: float = 1.0
+    top_p: float = 1.0
+    top_k: int = -1
 
     def __post_init__(self) -> None:
         _validate_eval_config(self)
@@ -70,6 +74,7 @@ def _validate_trainer_config(config: TrainerConfig) -> None:
         raise ValueError("Use positive run sizes and at least two rollouts per group.")
     if not isfinite(config.temperature) or config.temperature < 0:
         raise ValueError("Use a finite nonnegative sampling temperature.")
+    _validate_sampling_filters(config.top_p, config.top_k)
 
 
 def _validate_eval_config(config: EvalConfig) -> None:
@@ -77,6 +82,12 @@ def _validate_eval_config(config: EvalConfig) -> None:
         raise ValueError("Use a positive evaluation token cap and cadence.")
     if not isfinite(config.temperature) or config.temperature < 0:
         raise ValueError("Use a finite nonnegative evaluation temperature.")
+    _validate_sampling_filters(config.top_p, config.top_k)
+
+
+def _validate_sampling_filters(top_p: float, top_k: int) -> None:
+    if not 0 < top_p <= 1 or (top_k != -1 and top_k < 1):
+        raise ValueError("Use 0 < top-p <= 1 and a positive top-k or -1 for unlimited.")
 
 
 def _validate_optimizer_settings(settings: OptimizerSettings) -> None:

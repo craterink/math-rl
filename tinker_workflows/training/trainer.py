@@ -14,6 +14,7 @@ from transformers import PreTrainedTokenizerBase
 from tinker_workflows.data.benchmarks import Problem
 from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.training.configs import EvalConfig, TrainerConfig
+from tinker_workflows.training.rl_strategies import GroupRelativeStrategy, RLStrategy, assign_advantages
 from tinker_workflows.training.validation import validate_inputs, validate_rollout_provenance
 
 @dataclass(frozen=True)
@@ -73,12 +74,15 @@ class TinkerRLTrainer:
         renderer: Renderer,
         tokenizer: PreTrainedTokenizerBase,
         decode: Callable[[list[int]], str],
+        *,
+        strategy: RLStrategy | None = None,
     ) -> None:
         self.config = config
         self.evaluation = evaluation
         self.renderer = renderer
         self.tokenizer = tokenizer
         self.decode = decode
+        self.strategy = strategy if strategy is not None else GroupRelativeStrategy()
         self._record_stability = config.loss == "stable_reinforce"
         stop = [tokenizer.eos_token_id] if tokenizer.eos_token_id is not None else None
         self._train_sampling = tinker.SamplingParams(
@@ -104,20 +108,20 @@ class TinkerRLTrainer:
     def _correct(self, group: RolloutGroup, tokens: list[int]) -> bool:
         return self.renderer.formatter.grade(self.decode(tokens), group.problem["gold_answer"])[1]
 
-    def _training_data(self, groups: Sequence[RolloutGroup]) -> tuple[list[tinker.Datum], int]:
+    def _assemble_training_datums(self, groups: Sequence[RolloutGroup]) -> tuple[list[tinker.Datum], int]:
         datums: list[tinker.Datum] = []
         token_count = 0
         for group in groups:
-            rewards = [float(self._correct(group, rollout.tokens)) for rollout in group.completions]
-            baseline = mean(rewards)
-            if not 0 < baseline < 1:
+            rewards = tuple(float(self._correct(group, rollout.tokens)) for rollout in group.completions)
+            completions = tuple(rollout.tokens for rollout in group.completions)
+            advantages = assign_advantages(self.strategy, rewards, completions)
+            if not any(any(row) for row in advantages):
                 continue
-            for rollout, reward in zip(group.completions, rewards, strict=True):
+            for rollout, credit in zip(group.completions, advantages, strict=True):
                 if rollout.tokens:
                     token_count += len(rollout.tokens)
-                    advantages = [reward - baseline] * len(rollout.tokens)
                     datums.append(training_datum(
-                        group.prompt, rollout, advantages, record_stability=self._record_stability,
+                        group.prompt, rollout, credit, record_stability=self._record_stability,
                     ))
         return datums, token_count
 
@@ -150,7 +154,7 @@ class TinkerRLTrainer:
                 groups = await asyncio.gather(*(
                     self._sample(sampler, row, config.group_size, self._train_sampling) for row in batch
                 ))
-                datums, token_count = self._training_data(groups)
+                datums, token_count = self._assemble_training_datums(groups)
                 loss = None
                 if datums:
                     result = await client.forward_backward(datums, loss_fn=config.loss)

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Literal, Protocol, cast
 
 import tinker
 
-from tinker_workflows.utils import validate_inputs
+from tinker_workflows.utils import validate
 
 if TYPE_CHECKING:
     from tinker_workflows.training.backend import Rollout
@@ -47,7 +47,7 @@ class TinkerRLLoss:
     def requires_rollout_provenance(self) -> bool:
         return self.name == "stable_reinforce"
 
-    @validate_inputs(_validate_rollout_provenance)
+    @validate(_validate_rollout_provenance)
     def pack_training_datum(
         self, prompt: list[int], rollout: Rollout, advantages: Sequence[float],
     ) -> tinker.Datum:

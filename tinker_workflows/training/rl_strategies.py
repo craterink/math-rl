@@ -7,6 +7,8 @@ from math import isfinite
 from statistics import mean
 from typing import Protocol
 
+from tinker_workflows.utils import validate
+
 TokenAdvantages = tuple[tuple[float, ...], ...]
 
 
@@ -30,16 +32,27 @@ class GroupRelativeStrategy:
                      for reward, tokens in zip(rewards, completions, strict=True))
 
 
-def assign_advantages(
+def _validate_advantage_inputs(
     strategy: RLStrategy, rewards: Sequence[float], completions: Sequence[Sequence[int]],
-) -> TokenAdvantages:
-    """Return token-aligned advantages after checking the strategy's result."""
+) -> None:
     if not rewards or len(rewards) != len(completions):
         raise ValueError("Supply one reward for each completion in a nonempty group.")
-    result = tuple(tuple(row) for row in strategy.advantages(rewards, completions))
+
+
+def _validate_token_advantages(
+    result: TokenAdvantages, /,
+    strategy: RLStrategy, rewards: Sequence[float], completions: Sequence[Sequence[int]],
+) -> None:
     if len(result) != len(completions) or any(
         len(row) != len(tokens) or not all(map(isfinite, row))
         for row, tokens in zip(result, completions, strict=True)
     ):
         raise ValueError("An RL strategy must return one finite advantage per completion token.")
-    return result
+
+
+@validate(_validate_advantage_inputs, check_output=_validate_token_advantages)
+def assign_advantages(
+    strategy: RLStrategy, rewards: Sequence[float], completions: Sequence[Sequence[int]],
+) -> TokenAdvantages:
+    """Return validated, token-aligned advantages as tuples."""
+    return tuple(tuple(row) for row in strategy.advantages(rewards, completions))

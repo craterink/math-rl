@@ -53,24 +53,27 @@ class UpdateResult:
 AfterLoss = Callable[[float, Mapping[str, float]], Awaitable[None]]
 
 
-class RLBackend(Protocol):
-    """An open backend serving one run's policy and optimizer."""
-
-    @property
-    def current_policy(self) -> PolicyRef: ...
-
+class PolicySampler(Protocol):
     async def sample(
         self, policy: PolicyRef, prompts: Sequence[list[int]], *, count: int, parameters: SamplingParams,
     ) -> list[tuple[Rollout, ...]]:
         """Draw `count` completions per prompt and return groups in prompt order."""
         ...
 
-    async def update(
-        self, examples: Sequence[TrainingExample], *, after_loss: AfterLoss | None = None,
-    ) -> UpdateResult: ...
+
+class TrainablePolicy(PolicySampler, Protocol):
+    @property
+    def current_policy(self) -> PolicyRef: ...
 
     async def save_checkpoint(self, name: str) -> str: ...
 
+
+class RLBackend(TrainablePolicy, Protocol):
+    """An open backend serving one RL run's policy and optimizer."""
+
+    async def update(
+        self, examples: Sequence[TrainingExample], *, after_loss: AfterLoss | None = None,
+    ) -> UpdateResult: ...
 
 class TinkerRLBackend:
     """Own Tinker rollout sampling, loss packing, and optimizer steps."""

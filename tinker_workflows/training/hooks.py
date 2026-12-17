@@ -5,12 +5,11 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from inspect import isawaitable
-from typing import TYPE_CHECKING, Generic, TypeVar
+from typing import Generic, TypeVar
 
 from tinker_workflows.training.backend import TrainingExample
 
-if TYPE_CHECKING:
-    from tinker_workflows.training.trainer import RolloutGroup
+from tinker_workflows.training.evaluation import RolloutGroup
 
 Event = TypeVar("Event")
 Observer = Callable[[Event], None | Awaitable[None]]

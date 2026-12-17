@@ -1,6 +1,6 @@
 # Tinker RL training
 
-`TinkerRLTrainer` updates a LoRA adapter from groups of graded math responses. It reports training loss per trained token and held-out accuracy at configurable token budgets. Training starts from a named model and uses an explicit adapter rank. Set training and evaluation options with [`TrainerConfig` and `EvalConfig`](configs.py).
+`TinkerRLTrainer` updates a LoRA adapter from groups of graded math responses. It reports training loss per trained token and held-out accuracy at a configurable generation cap. Training starts from a named model and uses an explicit adapter rank. Set training and evaluation options with [`TrainerConfig` and `EvalConfig`](configs.py).
 
 Install the [dependencies](../evaluation/requirements.txt), set `TINKER_API_KEY`, and run from the repository root.
 

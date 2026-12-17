@@ -52,7 +52,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--eval-examples", type=int, default=16)
     parser.add_argument("--eval-every", type=int, default=1)
     parser.add_argument("--eval-temperature", type=float, default=1.0)
-    parser.add_argument("--eval-budgets", nargs="+", type=int)
+    parser.add_argument("--eval-max-tokens", type=int, help="Defaults to --max-tokens")
     parser.add_argument("--concurrency", type=int, default=16)
     parser.add_argument("--output", type=Path, help="Also write step metrics to a new JSONL file")
     args = parser.parse_args(argv)
@@ -72,7 +72,7 @@ async def run(args: argparse.Namespace) -> None:
         concurrency=args.concurrency, seed=args.seed,
     )
     evaluation = EvalConfig(
-        budgets=tuple(sorted(set(args.eval_budgets or [args.max_tokens]))),
+        max_tokens=args.eval_max_tokens if args.eval_max_tokens is not None else config.max_tokens,
         every=args.eval_every, temperature=args.eval_temperature,
     )
     if args.dataset:

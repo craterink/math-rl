@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass
-from statistics import mean
+from statistics import fmean
 from typing import cast
 
 import tinker
@@ -30,7 +30,7 @@ class StepMetrics:
     step: int
     optimizer_updates: int
     loss: float | None = None
-    eval_accuracy: dict[int, float] | None = None
+    eval_accuracy: float | None = None
 
 
 @validate_inputs(validate_rollout_provenance)
@@ -90,7 +90,7 @@ class TinkerRLTrainer:
             max_tokens=config.max_tokens, temperature=config.temperature, stop=stop,
         )
         self._eval_sampling = tinker.SamplingParams(
-            max_tokens=max(evaluation.budgets), temperature=evaluation.temperature, stop=stop, seed=config.seed,
+            max_tokens=evaluation.max_tokens, temperature=evaluation.temperature, stop=stop, seed=config.seed,
         )
         self._slots = asyncio.Semaphore(config.concurrency)
 
@@ -126,12 +126,9 @@ class TinkerRLTrainer:
                     ))
         return datums, token_count
 
-    async def _evaluate(self, sampler: tinker.SamplingClient, problems: Sequence[Problem]) -> dict[int, float]:
+    async def _evaluate(self, sampler: tinker.SamplingClient, problems: Sequence[Problem]) -> float:
         groups = await asyncio.gather(*(self._sample(sampler, row, 1, self._eval_sampling) for row in problems))
-        return {
-            budget: mean(self._correct(group, group.completions[0].tokens[:budget]) for group in groups)
-            for budget in self.evaluation.budgets
-        }
+        return fmean(self._correct(group, group.completions[0].tokens) for group in groups)
 
     async def train(
         self, train_problems: Sequence[Problem], eval_problems: Sequence[Problem],

@@ -42,7 +42,7 @@ class TrainerConfig:
 
 @dataclass(frozen=True)
 class EvalConfig:
-    budgets: tuple[int, ...]
+    max_tokens: int
     every: int = 1
     temperature: float = 1.0
 
@@ -59,8 +59,8 @@ def _validate_trainer_config(config: TrainerConfig) -> None:
 
 
 def _validate_eval_config(config: EvalConfig) -> None:
-    if not config.budgets or min(config.budgets) < 1 or config.every < 1:
-        raise ValueError("Use positive evaluation budgets and cadence.")
+    if config.max_tokens < 1 or config.every < 1:
+        raise ValueError("Use a positive evaluation token cap and cadence.")
     if not isfinite(config.temperature) or config.temperature < 0:
         raise ValueError("Use a finite nonnegative evaluation temperature.")
 

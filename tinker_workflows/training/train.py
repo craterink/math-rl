@@ -20,8 +20,10 @@ from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.decoding import make_response_decoder
 from tinker_workflows.evaluation.formatting import FORMATTERS
 from tinker_workflows.evaluation.rendering import Renderer
-from tinker_workflows.training.configs import EvalConfig, Loss, OptimizerSettings, Target, TrainerConfig
-from tinker_workflows.training.trainer import TinkerRLTrainer
+from tinker_workflows.training.backend import TinkerRLBackend
+from tinker_workflows.training.configs import EvalConfig, OptimizerSettings, Target, TinkerBackendConfig, TrainerConfig
+from tinker_workflows.training.rl_loss import Loss
+from tinker_workflows.training.trainer import RLTrainer
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -68,9 +70,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 async def run(args: argparse.Namespace) -> None:
     config = TrainerConfig(
-        model=args.model, rank=args.rank, steps=args.steps, groups_per_step=args.groups_per_step,
-        group_size=args.group_size, max_tokens=args.max_tokens, temperature=args.temperature,
-        loss=args.loss, targets=tuple(args.targets),
+        steps=args.steps, groups_per_step=args.groups_per_step, group_size=args.group_size,
+        max_tokens=args.max_tokens, temperature=args.temperature, seed=args.seed,
+    )
+    backend_config = TinkerBackendConfig(
+        model=args.model, rank=args.rank, loss=args.loss, targets=tuple(args.targets),
         optimizer=OptimizerSettings(params=AdamParams(learning_rate=args.learning_rate)),
         concurrency=args.concurrency, seed=args.seed,
     )
@@ -106,14 +110,15 @@ async def run(args: argparse.Namespace) -> None:
     decode = make_response_decoder(
         tokenizer, response_start=args.response_start, response_end=args.response_end,
     )
-    trainer = TinkerRLTrainer(config, evaluation, renderer, tokenizer, decode)
     with args.output.open("x") if args.output else nullcontext() as output:
-        async with aclosing(trainer.train(train_problems, eval_problems)) as steps:
-            async for metrics in steps:
-                line = json.dumps(asdict(metrics), allow_nan=False)
-                print(line, flush=True)
-                if output:
-                    print(line, file=output, flush=True)
+        async with TinkerRLBackend.open(backend_config) as backend:
+            trainer = RLTrainer(backend, config, evaluation, renderer, tokenizer, decode)
+            async with aclosing(trainer.train(train_problems, eval_problems)) as steps:
+                async for metrics in steps:
+                    line = json.dumps(asdict(metrics), allow_nan=False)
+                    print(line, flush=True)
+                    if output:
+                        print(line, file=output, flush=True)
 
 
 if __name__ == "__main__":

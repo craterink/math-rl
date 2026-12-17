@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, Protocol, cast
+from typing import TYPE_CHECKING, Literal, Protocol, cast
 
 import tinker
 
 from tinker_workflows.utils import validate_inputs
+
+if TYPE_CHECKING:
+    from tinker_workflows.training.backend import Rollout
 
 Loss = Literal["importance_sampling", "ppo", "cispo", "dro", "gspo", "stable_reinforce"]
 
@@ -23,12 +26,12 @@ class RLLoss(Protocol):
     def requires_rollout_provenance(self) -> bool: ...
 
     def pack_training_datum(
-        self, prompt: list[int], rollout: tinker.SampledSequence, advantages: Sequence[float],
+        self, prompt: list[int], rollout: Rollout, advantages: Sequence[float],
     ) -> tinker.Datum: ...
 
 
 def _validate_rollout_provenance(
-    self: TinkerRLLoss, prompt: list[int], rollout: tinker.SampledSequence, advantages: Sequence[float],
+    self: TinkerRLLoss, prompt: list[int], rollout: Rollout, advantages: Sequence[float],
 ) -> None:
     if self.requires_rollout_provenance and not rollout.sequence_id:
         raise ValueError("The selected loss requires recorded rollout provenance.")
@@ -46,7 +49,7 @@ class TinkerRLLoss:
 
     @validate_inputs(_validate_rollout_provenance)
     def pack_training_datum(
-        self, prompt: list[int], rollout: tinker.SampledSequence, advantages: Sequence[float],
+        self, prompt: list[int], rollout: Rollout, advantages: Sequence[float],
     ) -> tinker.Datum:
         # Example with three prompt tokens (P) and two sampled tokens (S).
         # Each column pairs an input token with the next token it predicts.

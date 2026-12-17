@@ -23,18 +23,26 @@ class OptimizerSettings:
 
 
 @dataclass(frozen=True)
-class TrainerConfig:
+class TinkerBackendConfig:
     model: str
     rank: int
+    loss: Loss | RLLoss = "importance_sampling"
+    optimizer: OptimizerSettings = field(default_factory=OptimizerSettings)
+    targets: tuple[Target, ...] = ("mlp", "attn", "unembed")
+    concurrency: int = 16
+    seed: int = 0
+
+    def __post_init__(self) -> None:
+        _validate_tinker_config(self)
+
+
+@dataclass(frozen=True)
+class TrainerConfig:
     steps: int = 4
     groups_per_step: int = 8
     group_size: int = 8
     max_tokens: int = 2048
     temperature: float = 1.0
-    loss: Loss | RLLoss = "importance_sampling"
-    optimizer: OptimizerSettings = field(default_factory=OptimizerSettings)
-    targets: tuple[Target, ...] = ("mlp", "attn", "unembed")
-    concurrency: int = 16
     seed: int = 0
 
     def __post_init__(self) -> None:
@@ -51,10 +59,15 @@ class EvalConfig:
         _validate_eval_config(self)
 
 
+def _validate_tinker_config(config: TinkerBackendConfig) -> None:
+    if min(config.rank, config.concurrency) < 1 or not config.targets:
+        raise ValueError("Use positive rank and concurrency and at least one LoRA target.")
+
+
 def _validate_trainer_config(config: TrainerConfig) -> None:
-    sizes = config.rank, config.steps, config.groups_per_step, config.max_tokens, config.concurrency
-    if min(sizes) < 1 or config.group_size < 2 or not config.targets:
-        raise ValueError("Use positive run sizes, at least two rollouts per group, and at least one LoRA target.")
+    sizes = config.steps, config.groups_per_step, config.max_tokens
+    if min(sizes) < 1 or config.group_size < 2:
+        raise ValueError("Use positive run sizes and at least two rollouts per group.")
     if not isfinite(config.temperature) or config.temperature < 0:
         raise ValueError("Use a finite nonnegative sampling temperature.")
 

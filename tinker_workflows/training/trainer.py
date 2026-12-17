@@ -15,7 +15,6 @@ from tinker_workflows.data.benchmarks import Problem
 from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.training.configs import EvalConfig, TrainerConfig
 from tinker_workflows.training.rl_strategies import GroupRelativeStrategy, RLStrategy, assign_advantages
-from tinker_workflows.training.validation import validate_rollout_provenance
 from tinker_workflows.utils import validate_inputs
 
 @dataclass(frozen=True)
@@ -31,6 +30,17 @@ class StepMetrics:
     optimizer_updates: int
     loss: float | None = None
     eval_accuracy: float | None = None
+
+
+def validate_rollout_provenance(
+    prompt: list[int],
+    rollout: tinker.SampledSequence,
+    advantages: Sequence[float],
+    *,
+    record_stability: bool,
+) -> None:
+    if record_stability and not rollout.sequence_id:
+        raise ValueError("The selected loss requires recorded rollout provenance.")
 
 
 @validate_inputs(validate_rollout_provenance)

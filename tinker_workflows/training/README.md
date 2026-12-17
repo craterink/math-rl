@@ -38,10 +38,13 @@ def report_loss(event: LossEvent) -> None:
 trainer.register_after_loss_hook(report_loss)
 ```
 
-Callbacks run in registration order and may be synchronous or asynchronous.
-Training rollout hooks run per problem and may resample through the same
-policy. Reward hooks run before group centering. Credit hooks receive one
-advantage per sampled token after centering. The loss observer runs after
-forward/backward and before the optimizer. Snapshot observers run at step zero
-and after each completed optimizer update. Evaluation observers receive the
-held-out rollouts and accuracy after scoring the completions.
+Callbacks run in registration order and can be sync or async.
+
+| Hook | When it runs and what it does |
+| --- | --- |
+| Training rollout | After sampling each problem. Can resample from the same policy. |
+| Reward | Before advantage assignment. Can adjust one reward per rollout. |
+| Credit | After advantage assignment. Can adjust one advantage per sampled token. |
+| After loss | After forward/backward and before the optimizer step. |
+| After snapshot | At step zero and after each optimizer update and sampler refresh. |
+| After evaluation | After scoring. Receives the held-out rollouts and accuracy. |

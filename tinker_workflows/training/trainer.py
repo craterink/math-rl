@@ -61,8 +61,13 @@ class SyncRLTrainer:
         self.strategy = strategy if strategy is not None else GroupRelativeStrategy()
         self._hooks = TrainerHooks()
         stop = () if tokenizer.eos_token_id is None else (tokenizer.eos_token_id,)
-        self._train_sampling = SamplingParams(config.max_tokens, config.temperature, stop)
-        self._eval_sampling = SamplingParams(evaluation.max_tokens, evaluation.temperature, stop, seed=config.seed)
+        self._train_sampling = SamplingParams(
+            config.max_tokens, config.temperature, stop, top_p=config.top_p, top_k=config.top_k,
+        )
+        self._eval_sampling = SamplingParams(
+            evaluation.max_tokens, evaluation.temperature, stop, seed=config.seed,
+            top_p=evaluation.top_p, top_k=evaluation.top_k,
+        )
 
     def register_training_rollout_hook(
         self, callback: Observer[TrainingRolloutEvent],
@@ -80,7 +85,12 @@ class SyncRLTrainer:
 
     def _prompt(self, problem: Problem) -> list[int]:
         messages = self.renderer.render(problem)
-        rendered = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        template_options = {} if self.config.thinking == "default" else {
+            "enable_thinking": self.config.thinking == "on",
+        }
+        rendered = self.tokenizer.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=True, **template_options,
+        )
         return self.tokenizer.encode(rendered, add_special_tokens=False)
 
     async def _sample_groups(

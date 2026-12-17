@@ -1,4 +1,4 @@
-# Tinker runner
+# Math sampling and evaluation
 
 Run math evaluations with a Tinker-hosted chat model or a saved sampler checkpoint. By default the runner samples once per question at temperature 1.0, grades the last visible box with Math Verify, and saves completions and grades to JSONL.
 
@@ -31,6 +31,23 @@ answer, correct = renderer.formatter.grade(visible_completion, problem["gold_ans
 Use `--few-shot strawberry` for the evaluator default, `--few-shot gsm-default` for the eight GSM8K examples, or `--few-shot off`. The same option accepts a JSONL file of `Problem` rows with optional `explanation` fields or a JSON file of rendered user/assistant messages. To build examples from rows in Python, use `few_shot_from_problems(problems, formatter)` from `tinker_workflows.data.few_shot`.
 
 The CLI also exposes `--answer-format` and repeatable `--nudge` options. Use `--level` to filter either MATH benchmark.
+
+## Modal backend
+
+Install the evaluation dependencies and `modal>=1.2,<2`, then run `modal setup`
+for your workspace. The Modal worker loads a public Hugging Face causal language
+model with a chat template on an L40S. The default backend remains Tinker.
+
+```sh
+python -m tinker_workflows.evaluation.evaluate --backend modal \
+  --model Qwen/Qwen3-0.6B --benchmark gsm8k --limit 4 \
+  --thinking off --max-tokens 256 --output modal-samples.jsonl
+```
+
+For a thinking template that emits `</think>`, pass `--response-start '</think>'`
+to grade the visible answer. The evaluator sends the same rendered prompts
+through either backend and writes the same JSONL fields. Saved Tinker sampler
+URIs use the Tinker backend.
 
 ## Sampling observers
 

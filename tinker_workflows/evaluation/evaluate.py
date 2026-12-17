@@ -79,7 +79,15 @@ async def main(args: argparse.Namespace) -> None:
         rows = rows[:args.limit]
     renderer = Renderer(FORMATTERS[args.answer_format], few_shot=args.examples, nudges=args.nudge)
     config = SamplingConfig(args.max_tokens, args.temperature, args.top_p, args.top_k, args.seed, args.thinking)
-    async with TinkerSamplingBackend.open(args.checkpoint or args.model) as backend:
+    if args.backend == "modal":
+        from tinker_workflows.evaluation.modal_backend import ModalSamplingBackend
+
+        context = ModalSamplingBackend.open(
+            args.model, response_start=args.response_start, response_end=args.response_end,
+        )
+    else:
+        context = TinkerSamplingBackend.open(args.checkpoint or args.model)
+    async with context as backend:
         groups = await evaluate_rows(rows, renderer, backend, config, samples_per_question=args.samples_per_question)
 
     results = [sample for group in groups for sample in group]
@@ -104,8 +112,11 @@ if __name__ == "__main__":
     parser.add_argument("--split", help="Override the published split for a named benchmark")
     parser.add_argument("--level", type=int, choices=range(1, 6), help="Filter MATH problems by difficulty")
     model = parser.add_mutually_exclusive_group(required=True)
-    model.add_argument("--model", help="Tinker-hosted chat model ID")
+    model.add_argument("--model", help="Tinker or Hugging Face model ID")
     model.add_argument("--checkpoint", help="Saved Tinker sampler URI")
+    parser.add_argument("--backend", choices=("tinker", "modal"), default="tinker")
+    parser.add_argument("--response-start", default="", help="Modal visible response start marker")
+    parser.add_argument("--response-end", default="", help="Modal visible response end marker")
     parser.add_argument("--limit", type=int, default=0, help="First N examples; 0 uses the full split")
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
@@ -121,6 +132,10 @@ if __name__ == "__main__":
     parser.add_argument("--samples-per-question", type=int, default=1)
     parser.add_argument("--pass-k", nargs="+", type=int, default=[1], metavar="K")
     args = parser.parse_args()
+    if args.backend == "modal" and args.checkpoint:
+        parser.error("--checkpoint is supported by the Tinker backend")
+    if args.backend == "tinker" and (args.response_start or args.response_end):
+        parser.error("Response markers require --backend modal")
     if any(k < 1 or k > args.samples_per_question for k in args.pass_k):
         parser.error("Each pass@k needs 1 <= k <= samples-per-question.")
     if not math.isfinite(args.temperature) or args.temperature < 0 or not 0 < args.top_p <= 1:

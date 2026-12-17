@@ -56,12 +56,6 @@ class TinkerRLLoss:
         # target_tokens  P1      P2      S0      S1
         # logprobs      0.0     0.0    logp0   logp1
         # advantages    0.0     0.0     adv0    adv1
-        #
-        # The first P token has no target position. The last P token predicts
-        # the first S token, so only len(prompt) - 1 loss positions get zeros.
-        # Prompt logprobs are placeholders and prompt advantages give no
-        # direct RL credit. Sampled logprobs come from the rollout, and
-        # sampled advantages come from the RL strategy.
         tokens = prompt + rollout.tokens
         prefix = len(prompt) - 1
         datum = tinker.Datum(

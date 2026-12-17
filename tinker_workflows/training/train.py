@@ -17,6 +17,7 @@ from transformers import AutoTokenizer
 
 from tinker_workflows.data.benchmarks import BENCHMARKS, load_benchmark, load_jsonl
 from tinker_workflows.data.few_shot import load_few_shot
+from tinker_workflows.evaluation.decoding import make_response_decoder
 from tinker_workflows.evaluation.formatting import FORMATTERS
 from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.training.configs import EvalConfig, Loss, OptimizerSettings, Target, TrainerConfig
@@ -32,7 +33,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--level", type=int, choices=range(1, 6), help="Benchmark difficulty level")
     parser.add_argument("--model", required=True, help="Tinker base model ID")
     parser.add_argument("--tokenizer", help="Hugging Face tokenizer ID or local path; defaults to the base model")
-    parser.add_argument("--response-start", help="Grade only text after the final occurrence of this marker")
+    parser.add_argument(
+        "--response-start", help="Require this marker and grade text after its last occurrence",
+    )
     parser.add_argument("--response-end", help="Stop grading at this marker")
     parser.add_argument("--answer-format", choices=FORMATTERS, default="boxed")
     parser.add_argument("--few-shot", default="off", metavar="NAME|off|FILE")
@@ -100,14 +103,9 @@ async def run(args: argparse.Namespace) -> None:
     renderer = Renderer(formatter, few_shot=load_few_shot(args.few_shot, Path.cwd(), formatter), nudges=args.nudge)
     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer or args.model.split(":", 1)[0])
 
-    def decode(tokens: list[int]) -> str:
-        text = tokenizer.decode(tokens, skip_special_tokens=not (args.response_start or args.response_end))
-        if args.response_start:
-            text = text.rpartition(args.response_start)[2]
-        if args.response_end:
-            text = text.split(args.response_end, 1)[0]
-        return text
-
+    decode = make_response_decoder(
+        tokenizer, response_start=args.response_start, response_end=args.response_end,
+    )
     trainer = TinkerRLTrainer(config, evaluation, renderer, tokenizer, decode)
     with args.output.open("x") if args.output else nullcontext() as output:
         async with aclosing(trainer.train(train_problems, eval_problems)) as steps:

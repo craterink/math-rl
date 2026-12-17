@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from math import isfinite
@@ -70,7 +69,7 @@ class SyncRLTrainer:
         self._eval_sampling = SamplingParams(evaluation.max_tokens, evaluation.temperature, stop, seed=config.seed)
 
     def register_training_rollout_hook(
-        self, callback: Transform[TrainingRolloutEvent, RolloutGroup],
+        self, callback: Observer[TrainingRolloutEvent],
     ) -> None:
         self._hooks.training_rollout.callbacks.append(callback)
 
@@ -106,23 +105,6 @@ class SyncRLTrainer:
 
     def _correct(self, group: RolloutGroup, tokens: list[int]) -> bool:
         return self.renderer.formatter.grade(self.decode(tokens), group.problem["gold_answer"])[1]
-
-    async def _training_group(self, step: int, policy: PolicyRef, original: RolloutGroup) -> RolloutGroup:
-        async def resample(parameters: SamplingParams) -> RolloutGroup:
-            completions, = await self.backend.sample(
-                policy, [original.prompt], count=self.config.group_size, parameters=parameters,
-            )
-            return RolloutGroup(original.problem, original.prompt, completions)
-
-        event = TrainingRolloutEvent(step, self._train_sampling, resample)
-        group = await self._hooks.training_rollout.apply(event, original)
-        if (
-            group.problem != original.problem
-            or group.prompt != original.prompt
-            or len(group.completions) != len(original.completions)
-        ):
-            raise ValueError("A training rollout hook must preserve the problem, prompt, and group size.")
-        return group
 
     async def _training_examples(self, step: int, groups: Sequence[RolloutGroup]) -> list[TrainingExample]:
         examples: list[TrainingExample] = []
@@ -166,7 +148,8 @@ class SyncRLTrainer:
         for step in range(1, config.steps + 1):
             batch = train_problems[(step - 1) * width:step * width]
             groups = await self._sample_groups(policy, batch, config.group_size, self._train_sampling)
-            groups = await asyncio.gather(*(self._training_group(step, policy, group) for group in groups))
+            for group in groups:
+                await self._hooks.training_rollout.emit(TrainingRolloutEvent(step, group))
             examples = await self._training_examples(step, groups)
             loss = None
             if examples:

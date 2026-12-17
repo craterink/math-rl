@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from inspect import isawaitable
 from typing import TYPE_CHECKING, Generic, TypeVar
 
-from tinker_workflows.training.backend import SamplingParams, TrainingExample
+from tinker_workflows.training.backend import TrainingExample
 
 if TYPE_CHECKING:
     from tinker_workflows.training.trainer import RolloutGroup
@@ -43,8 +43,7 @@ class Transforms(Generic[Event, Value]):
 @dataclass(frozen=True)
 class TrainingRolloutEvent:
     step: int
-    parameters: SamplingParams
-    resample: Callable[[SamplingParams], Awaitable[RolloutGroup]]
+    group: RolloutGroup
 
 
 @dataclass(frozen=True)
@@ -88,7 +87,7 @@ class TrainerHooks:
     """Hook registry. Observers and transforms run in registration order."""
 
     def __init__(self) -> None:
-        self.training_rollout: Transforms[TrainingRolloutEvent, RolloutGroup] = Transforms()
+        self.training_rollout = Observers[TrainingRolloutEvent]()
         self.reward = Transforms[RewardEvent, tuple[float, ...]]()
         self.credit = Transforms[CreditEvent, tuple[float, ...]]()
         self.after_loss = Observers[LossEvent]()

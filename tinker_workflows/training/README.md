@@ -63,7 +63,10 @@ python -m tinker_workflows.training.train --backend modal \
 ```
 
 Modal currently supports AdamW and `importance_sampling`. Training sampling
-needs a positive temperature. Target names map to the usual Hugging Face
+needs a positive temperature. Use `--top-p` and `--top-k` for training draws,
+or `--eval-top-p` and `--eval-top-k` for held-out draws. On Modal,
+`--concurrency` sets the number of completions generated together on the GPU.
+Target names map to the usual Hugging Face
 attention, MLP, and output projections. Use a model with the selected
 projections. Modal handles GPU execution, while the CLI loads the tokenizer
 locally. Tinker remains the default.

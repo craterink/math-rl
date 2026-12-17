@@ -72,15 +72,11 @@ class TinkerRLLoss:
         if not self.requires_rollout_provenance:
             return datum
         sequence_id = cast(str, rollout.sequence_id)  # Checked before building the datum.
-        # Each span refers to the same recorded sequence. Its offset is
-        # relative to either that sequence's prompt or its sampled completion.
-        # In the example, P(offset, length) and S(offset, length) tile the rows.
+        # We need to tell Tinker where exactly each token came from in the
+        # prompt or the completion.
         #
         # model_input   [ P0  P1  P2 ][ S0     ]  P(0, 3), S(0, 1)
         # loss targets  [ P1  P2     ][ S0  S1 ]  P(1, 2), S(0, 2)
-        #
-        # A one-token completion has no sampled input span, and a one-token
-        # prompt has no prompt target span. Omit those empty spans.
         prompt_span = tinker.PromptProvenanceSpan
         sample_span = tinker.SampledProvenanceSpan
         model_spans = [prompt_span(sequence_id=sequence_id, offset=0, length=len(prompt))]

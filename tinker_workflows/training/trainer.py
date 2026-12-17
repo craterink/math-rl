@@ -30,7 +30,7 @@ class StepMetrics:
     eval_accuracy: float | None = None
 
 
-class RLTrainer:
+class SyncRLTrainer:
     """Sample, grade, and update a policy, yielding metrics for each batch."""
 
     def __init__(

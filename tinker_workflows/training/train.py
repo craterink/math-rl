@@ -23,7 +23,7 @@ from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.training.backend import TinkerRLBackend
 from tinker_workflows.training.configs import EvalConfig, OptimizerSettings, Target, TinkerBackendConfig, TrainerConfig
 from tinker_workflows.training.rl_loss import Loss
-from tinker_workflows.training.trainer import RLTrainer
+from tinker_workflows.training.trainer import SyncRLTrainer
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -112,7 +112,7 @@ async def run(args: argparse.Namespace) -> None:
     )
     with args.output.open("x") if args.output else nullcontext() as output:
         async with TinkerRLBackend.open(backend_config) as backend:
-            trainer = RLTrainer(backend, config, evaluation, renderer, tokenizer, decode)
+            trainer = SyncRLTrainer(backend, config, evaluation, renderer, tokenizer, decode)
             async with aclosing(trainer.train(train_problems, eval_problems)) as steps:
                 async for metrics in steps:
                     line = json.dumps(asdict(metrics), allow_nan=False)

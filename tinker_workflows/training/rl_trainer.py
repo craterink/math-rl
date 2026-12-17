@@ -20,6 +20,7 @@ from tinker_workflows.training.hooks import (
     TrainerHooks,
     TrainingRolloutEvent,
 )
+from tinker_workflows.training.rl_loss import Loss, RLUpdate
 from tinker_workflows.training.rl_strategies import GroupRelativeStrategy, RLStrategy, assign_advantages
 
 
@@ -36,6 +37,7 @@ class SyncRLTrainer:
         decode: Callable[[list[int]], str],
         *,
         strategy: RLStrategy | None = None,
+        loss: Loss | None = None,
     ) -> None:
         self.backend = backend
         self.config = config
@@ -45,8 +47,9 @@ class SyncRLTrainer:
         self.decode = decode
         self._evaluator = PolicyEvaluator(renderer, tokenizer, decode)
         self.strategy = strategy if strategy is not None else GroupRelativeStrategy()
+        self.rl_loss: Loss = self.backend.default_rl_loss if loss is None else loss
         self._hooks = TrainerHooks()
-        stop = () if tokenizer.eos_token_id is None else (tokenizer.eos_token_id,)
+        stop = self._evaluator.stop_tokens
         self._train_sampling = SamplingParams(config.max_tokens, config.temperature, stop)
         self._eval_sampling = SamplingParams(evaluation.max_tokens, evaluation.temperature, stop, seed=config.seed)
 
@@ -105,7 +108,7 @@ class SyncRLTrainer:
                 async def report_loss(loss: float, metrics: Mapping[str, float]) -> None:
                     await self._hooks.after_loss.emit(LossEvent(step, tuple(groups), tuple(examples), metrics, loss))
 
-                update = await self.backend.update(examples, after_loss=report_loss)
+                update = await self.backend.update(RLUpdate(self.rl_loss, examples), after_loss=report_loss)
                 policy = update.policy
                 loss = update.loss
                 optimizer_updates += 1

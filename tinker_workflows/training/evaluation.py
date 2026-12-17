@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from statistics import fmean
+from typing import cast
 
 from transformers import PreTrainedTokenizerBase
 
@@ -17,7 +18,11 @@ from .backend import PolicyRef, PolicySampler, Rollout, SamplingParams
 def encode_chat(
     tokenizer: PreTrainedTokenizerBase, messages: list[Message], *, add_generation_prompt: bool,
 ) -> list[int]:
-    text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=add_generation_prompt)
+    # Transformers' annotations don't distinguish a single un-tokenized conversation.
+    conversation = cast(list[dict[str, str]], messages)
+    text = cast(str, tokenizer.apply_chat_template(
+        conversation, tokenize=False, add_generation_prompt=add_generation_prompt,
+    ))
     return tokenizer.encode(text, add_special_tokens=False)
 
 
@@ -34,6 +39,15 @@ class PolicyEvaluator:
     tokenizer: PreTrainedTokenizerBase
     decode: Callable[[list[int]], str]
     grade: Callable[[Problem, Rollout], bool] | None = None
+
+    @property
+    def stop_tokens(self) -> tuple[int, ...]:
+        eos = self.tokenizer.eos_token_id
+        if isinstance(eos, int):
+            return (eos,)
+        if isinstance(eos, list):
+            return tuple(token for token in eos if isinstance(token, int))
+        return ()
 
     def prompt(self, problem: Problem) -> list[int]:
         return encode_chat(self.tokenizer, self.renderer.render(problem), add_generation_prompt=True)

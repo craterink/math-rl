@@ -17,8 +17,9 @@ from tinker_workflows.evaluation.formatting import FORMATTERS
 from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.evaluation.metrics import pass_at_k
 from tinker_workflows.evaluation.backend import (
-    CompletionDetails, SamplingBackend, SamplingConfig, ThinkingMode, TinkerSamplingBackend,
+    Completion, CompletionDetails, SamplingBackend, SamplingConfig, ThinkingMode, TinkerSamplingBackend,
 )
+from tinker_workflows.evaluation.hooks import EvaluationHooks, GradeEvent, SampleEvent
 
 
 ROOT = Path(__file__).resolve().parent
@@ -39,6 +40,7 @@ async def evaluate_rows(
     config: SamplingConfig,
     *,
     samples_per_question: int,
+    hooks: EvaluationHooks | None = None,
 ) -> list[list[ScoredSample]]:
     concurrency = asyncio.Semaphore(16)
 
@@ -49,6 +51,8 @@ async def evaluate_rows(
             request = config if config.seed is None else replace(config, seed=config.seed + index)
             async with concurrency:
                 result = await backend.sample(prompt, request)
+            if hooks is not None:
+                await hooks.after_sample.emit(SampleEvent(Problem(**row), index, Completion(**result)))
             answer, correct = renderer.formatter.grade(result["visible"], row["gold_answer"])
             sample = ScoredSample(
                 **row, reasoning=result["reasoning"], reasoning_tokens=result["reasoning_tokens"],
@@ -57,6 +61,8 @@ async def evaluate_rows(
             )
             if samples_per_question > 1:
                 sample["sample_index"] = index
+            if hooks is not None:
+                await hooks.after_grade.emit(GradeEvent(ScoredSample(**sample)))
             return sample
 
         return await asyncio.gather(*(draw(i) for i in range(samples_per_question)))

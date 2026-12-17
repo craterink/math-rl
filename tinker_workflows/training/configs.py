@@ -11,6 +11,7 @@ from tinker.types import AdamOptimizerConfig, AdamParams, OptimizerConfig, Optim
 from tinker_workflows.training.rl_loss import Loss, RLLoss
 
 Target = Literal["mlp", "attn", "unembed"]
+ThinkingMode = Literal["default", "on", "off"]
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,7 @@ class TrainerConfig:
     seed: int = 0
     top_p: float = 1.0
     top_k: int = -1
+    thinking: ThinkingMode = "default"
 
     def __post_init__(self) -> None:
         _validate_trainer_config(self)

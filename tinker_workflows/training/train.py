@@ -44,6 +44,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--answer-format", choices=FORMATTERS, default="boxed")
     parser.add_argument("--few-shot", default="off", metavar="NAME|off|FILE")
     parser.add_argument("--nudge", action="append", default=[])
+    parser.add_argument("--thinking", choices=("default", "on", "off"), default="default",
+                        help="Set enable_thinking for templates that support it")
     parser.add_argument("--rank", type=int, required=True)
     parser.add_argument("--targets", nargs="+", choices=get_args(Target), default=("mlp", "attn", "unembed"))
     parser.add_argument("--steps", type=int, default=4)
@@ -85,7 +87,7 @@ async def run(args: argparse.Namespace) -> None:
     config = TrainerConfig(
         steps=args.steps, groups_per_step=args.groups_per_step, group_size=args.group_size,
         max_tokens=args.max_tokens, temperature=args.temperature, seed=args.seed,
-        top_p=args.top_p, top_k=args.top_k,
+        top_p=args.top_p, top_k=args.top_k, thinking=args.thinking,
     )
     evaluation = EvalConfig(
         max_tokens=args.eval_max_tokens if args.eval_max_tokens is not None else config.max_tokens,

@@ -85,7 +85,12 @@ class SyncRLTrainer:
 
     def _prompt(self, problem: Problem) -> list[int]:
         messages = self.renderer.render(problem)
-        rendered = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        template_options = {} if self.config.thinking == "default" else {
+            "enable_thinking": self.config.thinking == "on",
+        }
+        rendered = self.tokenizer.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=True, **template_options,
+        )
         return self.tokenizer.encode(rendered, add_special_tokens=False)
 
     async def _sample_groups(

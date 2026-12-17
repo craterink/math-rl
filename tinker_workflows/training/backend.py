@@ -12,6 +12,7 @@ import tinker
 
 from tinker_workflows.training.configs import TinkerBackendConfig
 from tinker_workflows.training.rl_loss import Loss, RLLoss, RLUpdate, TinkerRLLoss, TrainingExample as TrainingExample
+from tinker_workflows.training.supervised_loss import SupervisedLoss, SupervisedUpdate, TinkerSupervisedLoss
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,7 @@ class RLBackend(TrainingBackend[RLUpdate], Protocol):
 
 
 class TinkerRLBackend:
-    """Sample from and update a Tinker policy."""
+    """Apply RL and supervised updates to the same Tinker policy."""
 
     def __init__(
         self, config: TinkerBackendConfig, client: tinker.TrainingClient, sampler: tinker.SamplingClient, loss: RLLoss,
@@ -135,20 +136,28 @@ class TinkerRLBackend:
         return await asyncio.gather(*(sample_prompt(prompt) for prompt in prompts))
 
     async def update(
-        self, request: RLUpdate, *, after_loss: AfterLoss | None = None,
+        self, request: RLUpdate | SupervisedUpdate, *, after_loss: AfterLoss | None = None,
     ) -> UpdateResult:
         loss_weight = request.loss_weight
         if loss_weight <= 0:
             raise ValueError("An update needs a positive total loss weight.")
 
-        objective = self._default_rl_loss if request.loss == self._default_rl_loss.name else TinkerRLLoss(request.loss)
-        if objective.requires_rollout_provenance and not self._default_rl_loss.requires_rollout_provenance:
-            raise ValueError("Open the Tinker backend with this loss to record rollout provenance before sampling.")
-        datums = [
-            objective.pack_training_datum(example.prompt, example.rollout, example.advantages)
-            for example in request.examples
-        ]
-        result = await self._client.forward_backward(datums, loss_fn=objective.name)
+        loss_name: Loss | SupervisedLoss
+        if isinstance(request, RLUpdate):
+            objective = self._default_rl_loss if request.loss == self._default_rl_loss.name else TinkerRLLoss(request.loss)
+            if objective.requires_rollout_provenance and not self._default_rl_loss.requires_rollout_provenance:
+                raise ValueError("Open the Tinker backend with this loss to record rollout provenance before sampling.")
+            loss_name = objective.name
+            datums = [
+                objective.pack_training_datum(example.prompt, example.rollout, example.advantages)
+                for example in request.examples
+            ]
+        else:
+            supervised = TinkerSupervisedLoss(request.loss)
+            loss_name = supervised.name
+            datums = [supervised.pack_training_datum(example) for example in request.examples]
+
+        result = await self._client.forward_backward(datums, loss_fn=loss_name)
         loss = float(result.metrics["loss:sum"]) / loss_weight
         if after_loss is not None:
             await after_loss(loss, dict(result.metrics))

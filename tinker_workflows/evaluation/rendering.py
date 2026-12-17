@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from tinker_workflows.data.benchmarks import Problem
 
@@ -14,6 +14,7 @@ from .formatting import Formatter
 class Message(TypedDict):
     role: Literal["user", "assistant"]
     content: str
+    reasoning_content: NotRequired[str]
 
 
 @dataclass(frozen=True)

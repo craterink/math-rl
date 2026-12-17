@@ -13,9 +13,7 @@ if TYPE_CHECKING:
     from tinker_workflows.training.trainer import RolloutGroup
 
 Event = TypeVar("Event")
-Value = TypeVar("Value")
 Observer = Callable[[Event], None | Awaitable[None]]
-Transform = Callable[[Event, Value], Value | Awaitable[Value]]
 
 
 class Observers(Generic[Event]):
@@ -29,28 +27,10 @@ class Observers(Generic[Event]):
                 await result
 
 
-class Transforms(Generic[Event, Value]):
-    def __init__(self) -> None:
-        self.callbacks: list[Transform[Event, Value]] = []
-
-    async def apply(self, event: Event, value: Value) -> Value:
-        for callback in self.callbacks:
-            result = callback(event, value)
-            value = await result if isawaitable(result) else result
-        return value
-
-
 @dataclass(frozen=True)
 class TrainingRolloutEvent:
     step: int
     group: RolloutGroup
-
-
-@dataclass(frozen=True)
-class RewardEvent:
-    step: int
-    group: RolloutGroup
-    correct: tuple[bool, ...]
 
 
 @dataclass(frozen=True)
@@ -81,7 +61,6 @@ class TrainerHooks:
 
     def __init__(self) -> None:
         self.training_rollout = Observers[TrainingRolloutEvent]()
-        self.reward = Transforms[RewardEvent, tuple[float, ...]]()
         self.after_loss = Observers[LossEvent]()
         self.after_snapshot = Observers[SnapshotEvent]()
         self.after_evaluation = Observers[EvaluationEvent]()

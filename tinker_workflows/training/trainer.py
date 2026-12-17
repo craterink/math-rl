@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from math import isfinite
 from statistics import fmean
 
 from transformers import PreTrainedTokenizerBase
@@ -17,11 +16,9 @@ from tinker_workflows.training.hooks import (
     EvaluationEvent,
     LossEvent,
     Observer,
-    RewardEvent,
     SnapshotEvent,
     TrainerHooks,
     TrainingRolloutEvent,
-    Transform,
 )
 from tinker_workflows.training.rl_strategies import GroupRelativeStrategy, RLStrategy, assign_advantages
 
@@ -72,9 +69,6 @@ class SyncRLTrainer:
     ) -> None:
         self._hooks.training_rollout.callbacks.append(callback)
 
-    def register_reward_hook(self, callback: Transform[RewardEvent, tuple[float, ...]]) -> None:
-        self._hooks.reward.callbacks.append(callback)
-
     def register_after_loss_hook(self, callback: Observer[LossEvent]) -> None:
         self._hooks.after_loss.callbacks.append(callback)
 
@@ -102,13 +96,10 @@ class SyncRLTrainer:
     def _correct(self, group: RolloutGroup, tokens: list[int]) -> bool:
         return self.renderer.formatter.grade(self.decode(tokens), group.problem["gold_answer"])[1]
 
-    async def _training_examples(self, step: int, groups: Sequence[RolloutGroup]) -> list[TrainingExample]:
+    def _training_examples(self, groups: Sequence[RolloutGroup]) -> list[TrainingExample]:
         examples: list[TrainingExample] = []
         for group in groups:
-            correct = tuple(self._correct(group, rollout.tokens) for rollout in group.completions)
-            rewards = await self._hooks.reward.apply(RewardEvent(step, group, correct), tuple(map(float, correct)))
-            if len(rewards) != len(correct) or not all(map(isfinite, rewards)):
-                raise ValueError("Reward hooks must return one finite reward for each rollout.")
+            rewards = tuple(float(self._correct(group, rollout.tokens)) for rollout in group.completions)
             completions = tuple(rollout.tokens for rollout in group.completions)
             advantages = assign_advantages(self.strategy, rewards, completions)
             if not any(any(row) for row in advantages):
@@ -141,7 +132,7 @@ class SyncRLTrainer:
             groups = await self._sample_groups(policy, batch, config.group_size, self._train_sampling)
             for group in groups:
                 await self._hooks.training_rollout.emit(TrainingRolloutEvent(step, group))
-            examples = await self._training_examples(step, groups)
+            examples = self._training_examples(groups)
             loss = None
             if examples:
                 async def report_loss(loss: float, metrics: Mapping[str, float]) -> None:

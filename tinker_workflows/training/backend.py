@@ -80,6 +80,56 @@ class RLBackend(TrainingBackend[RLUpdate], Protocol):
     def default_rl_loss(self) -> RLLossName: ...
 
 
+class FixedPolicySampler(PolicySampler, Protocol):
+    @property
+    def policy(self) -> PolicyRef: ...
+
+
+class TinkerSamplingBackend:
+    """Sample one fixed Tinker model or checkpoint."""
+
+    def __init__(
+        self, client: tinker.SamplingClient, semaphore: asyncio.Semaphore, policy: PolicyRef = PolicyRef(0),
+    ) -> None:
+        self._client = client
+        self._sampling_semaphore = semaphore
+        self.policy = policy
+
+    @classmethod
+    @asynccontextmanager
+    async def open(
+        cls, *, base_model: str | None = None, model_path: str | None = None, concurrency: int = 16,
+    ) -> AsyncIterator[TinkerSamplingBackend]:
+        with tinker.ServiceClient() as service:
+            client = await service.create_sampling_client(base_model=base_model, model_path=model_path)
+            yield cls(client, asyncio.Semaphore(concurrency))
+
+    async def sample(
+        self, policy: PolicyRef, prompts: Sequence[list[int]], *, count: int, parameters: SamplingParams,
+    ) -> list[tuple[Rollout, ...]]:
+        if policy != self.policy:
+            raise ValueError("This sampler is bound to a single policy.")
+        sampler = self._client
+        sampling = tinker.SamplingParams(
+            max_tokens=parameters.max_tokens, temperature=parameters.temperature,
+            stop=list(parameters.stop_tokens) or None, seed=parameters.seed,
+        )
+
+        async def sample_prompt(prompt: list[int]) -> tuple[Rollout, ...]:
+            async with self._sampling_semaphore:
+                response = await sampler.sample(
+                    prompt=tinker.ModelInput.from_ints(prompt), num_samples=count, sampling_params=sampling,
+                )
+            rollouts = []
+            for sequence in response.sequences:
+                if sequence.logprobs is None:
+                    raise ValueError("Tinker returned a rollout without sampling logprobs.")
+                rollouts.append(Rollout(sequence.tokens, sequence.logprobs, sequence.stop_reason, sequence.sequence_id))
+            return tuple(rollouts)
+
+        return await asyncio.gather(*(sample_prompt(prompt) for prompt in prompts))
+
+
 class TinkerLoRABackend:
     """Apply RL and supervised updates to the same Tinker policy."""
 
@@ -120,25 +170,8 @@ class TinkerLoRABackend:
     ) -> list[tuple[Rollout, ...]]:
         if policy != self._policy:
             raise ValueError("This backend only samples from its current policy.")
-        sampler = self._sampler
-        sampling = tinker.SamplingParams(
-            max_tokens=parameters.max_tokens, temperature=parameters.temperature,
-            stop=list(parameters.stop_tokens) or None, seed=parameters.seed,
-        )
-
-        async def sample_prompt(prompt: list[int]) -> tuple[Rollout, ...]:
-            async with self._sampling_semaphore:
-                response = await sampler.sample(
-                    prompt=tinker.ModelInput.from_ints(prompt), num_samples=count, sampling_params=sampling,
-                )
-            rollouts = []
-            for sequence in response.sequences:
-                if sequence.logprobs is None:
-                    raise ValueError("Tinker returned a rollout without sampling logprobs.")
-                rollouts.append(Rollout(sequence.tokens, sequence.logprobs, sequence.stop_reason, sequence.sequence_id))
-            return tuple(rollouts)
-
-        return await asyncio.gather(*(sample_prompt(prompt) for prompt in prompts))
+        sampler = TinkerSamplingBackend(self._sampler, self._sampling_semaphore, policy)
+        return await sampler.sample(policy, prompts, count=count, parameters=parameters)
 
     async def update(
         self, request: RLUpdate | SupervisedUpdate, *, after_loss: AfterLoss | None = None,

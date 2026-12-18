@@ -1,10 +1,19 @@
 import unittest
 from unittest.mock import patch
 
-from tinker_workflows.data.benchmarks import load_benchmark
+from tinker_workflows.data.benchmarks import BENCHMARKS, load_benchmark
 
 
 class MathTests(unittest.TestCase):
+    @patch("datasets.load_dataset")
+    def test_registry(self, load):
+        load.return_value = [dict(problem="Q", answer="3", unique_id="x", level=2, subject="Algebra")]
+        spec = BENCHMARKS["math500"]
+        self.assertEqual(spec.load(level=2, subjects=["Algebra"])[0]["gold_answer"], "3")
+        self.assertEqual(load.call_args.kwargs["split"], "test")
+        self.assertEqual(spec.load(level=1), [])
+        self.assertEqual(BENCHMARKS["biology"].answer_format, "numbered-choice")
+
     def test_level_filter(self):
         with self.assertRaises(ValueError):
             load_benchmark("amc", level=1)
@@ -25,7 +34,7 @@ class MathTests(unittest.TestCase):
 class MultiDomainTests(unittest.TestCase):
     @patch("datasets.load_dataset")
     def test_subject_selection(self, load):
-        load.return_value = [dict(subject="other"), dict(
+        load.return_value = [dict(subject="other", question="P", choices=list("abcd"), answer=0), dict(
             subject="philosophy", question="Q", choices=["one", "two", "three", "four"], answer=1)]
         row, = load_benchmark("mmlu", "dev", subjects=["philosophy"])
         self.assertEqual(row.get("source_id"), "mmlu/dev/1")

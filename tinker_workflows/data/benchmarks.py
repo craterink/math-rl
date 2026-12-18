@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
@@ -12,52 +13,65 @@ from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
 from .problem import Problem as Problem
 
 
-_CHOICE_LOADERS = {
-    "gpqa_diamond": science.load_gpqa_diamond,
-    "bbh_date_understanding": general_reasoning.load_date_understanding,
-    "bbh_logical_deduction_seven_objects": general_reasoning.load_logical_deduction_seven_objects,
-    "mmlu": multi_domain.load_mmlu,
+@dataclass(frozen=True)
+class Benchmark:
+    name: str
+    loader: Callable[..., list[Problem]]
+    default_split: str
+    answer_format: str = "boxed"
+    supports_level: bool = False
+    supports_subjects: bool = False
+
+    def load(
+        self, split: str | None = None, *, level: int | None = None, subjects: Sequence[str] | None = None,
+    ) -> list[Problem]:
+        if level is not None and not self.supports_level:
+            raise ValueError(f"{self.name} does not support filtering by level")
+        if subjects and not self.supports_subjects:
+            raise ValueError(f"{self.name} does not support filtering by subject")
+        # Apply level before MATH deduplication, as in the direct loaders.
+        kwargs = {"level": level} if level is not None else {}
+        rows = self.loader(split or self.default_split, **kwargs)
+        if subjects:
+            selected = set(subjects)
+            missing = selected.difference(row.get("subject") for row in rows)
+            if missing:
+                raise ValueError(f"Unknown subjects for {self.name}: {sorted(missing)}")
+            rows = [row for row in rows if row.get("subject") in selected]
+        return rows
+
+
+BENCHMARKS = {
+    spec.name: spec for spec in (
+        Benchmark("gsm8k", load_gsm8k, "test"),
+        Benchmark("math500", load_math500, "test", supports_level=True, supports_subjects=True),
+        Benchmark("aime2025", load_aime2025, "train"),
+        Benchmark("math_lighteval", load_math_lighteval, "train", supports_level=True, supports_subjects=True),
+        Benchmark("gsm8k_platinum", math.load_gsm8k_platinum, "test"),
+        Benchmark("amc", math.load_amc, "train"),
+        Benchmark("olympiadbench", math.load_olympiadbench, "train", supports_subjects=True),
+        Benchmark("omni_math", math.load_omni_math, "test", supports_subjects=True),
+        Benchmark("mmlu", multi_domain.load_mmlu, "test", "choice", supports_subjects=True),
+        Benchmark("bbh_date_understanding", general_reasoning.load_date_understanding, "test", "choice"),
+        Benchmark("bbh_logical_deduction_seven_objects", general_reasoning.load_logical_deduction_seven_objects,
+                  "test", "choice"),
+        Benchmark("gpqa_diamond", science.load_gpqa_diamond, "test", "choice"),
+        Benchmark("biology", science.load_biology, "test", "numbered-choice"),
+    )
 }
-_LOADERS = {
-    **_CHOICE_LOADERS,
-    "biology": science.load_biology,
-    "gsm8k": load_gsm8k,
-    "math500": load_math500,
-    "aime2025": load_aime2025,
-    "math_lighteval": load_math_lighteval,
-    "gsm8k_platinum": math.load_gsm8k_platinum,
-    "amc": math.load_amc,
-    "olympiadbench": math.load_olympiadbench,
-    "omni_math": math.load_omni_math,
-}
-BENCHMARKS = tuple(_LOADERS)
-LEVEL_BENCHMARKS = ("math500", "math_lighteval")
+LEVEL_BENCHMARKS = tuple(name for name, spec in BENCHMARKS.items() if spec.supports_level)
 
 
 def default_answer_format(name: str | None) -> str:
-    if name == "biology":
-        return "numbered-choice"
-    return "choice" if name in _CHOICE_LOADERS else "boxed"
+    return BENCHMARKS[name].answer_format if name is not None else "boxed"
 
 
 def load_benchmark(
     name: str, split: str | None = None, *, level: int | None = None, subjects: Sequence[str] | None = None,
 ) -> list[Problem]:
-    """Return rows with eval_index, question, gold_answer, and dataset metadata."""
-    if level is not None and name not in LEVEL_BENCHMARKS:
-        raise ValueError(f"{name} does not support filtering by level")
-    if subjects:
-        if name != "mmlu":
-            raise ValueError("Subject filtering requires MMLU")
-        return multi_domain.load_mmlu(split or "test", subjects=subjects)
-    if name not in _LOADERS:
+    if name not in BENCHMARKS:
         raise ValueError(f"Unknown benchmark: {name}")
-    if name == "math500":
-        return load_math500(split or "test", level=level)
-    if name == "math_lighteval":
-        return load_math_lighteval(split or "train", level=level)
-    loader = _LOADERS[name]
-    return loader(split) if split else loader()
+    return BENCHMARKS[name].load(split, level=level, subjects=subjects)
 
 
 def load_jsonl(path: Path) -> list[Problem]:

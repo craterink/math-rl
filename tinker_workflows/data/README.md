@@ -56,3 +56,7 @@ done
 ```
 
 This is a smoke test. The first 20 MMLU rows do not represent all subjects.
+
+Each entry in `BENCHMARKS` describes a loader, its default split, answer format
+and supported filters. For example, `BENCHMARKS["math500"].load(subjects=["Algebra"])`
+selects rows by exact subject while preserving source indices.

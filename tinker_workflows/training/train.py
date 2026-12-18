@@ -18,7 +18,7 @@ from transformers import AutoTokenizer
 from tinker_workflows.data.benchmarks import BENCHMARKS, load_benchmark, load_jsonl
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.decoding import make_response_decoder
-from tinker_workflows.evaluation.formatting import FORMATTERS
+from tinker_workflows.evaluation.formatting import ANSWER_FORMATTERS
 from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.training.backend import TinkerManagedBackend
 from tinker_workflows.training.configs import EvalConfig, OptimizerSettings, Target, TinkerLoRABackendConfig, TrainerConfig
@@ -39,7 +39,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--response-start", help="Require this marker and grade text after its last occurrence",
     )
     parser.add_argument("--response-end", help="Stop grading at this marker")
-    parser.add_argument("--answer-format", choices=FORMATTERS, default="boxed")
+    parser.add_argument("--answer-format", choices=ANSWER_FORMATTERS, default="boxed")
     parser.add_argument("--few-shot", default="off", metavar="NAME|off|FILE")
     parser.add_argument("--nudge", action="append", default=[])
     parser.add_argument("--rank", type=int, required=True)
@@ -103,7 +103,7 @@ async def run(args: argparse.Namespace) -> None:
     if len(train_problems) < config.steps * config.groups_per_step:
         raise ValueError("Requested more training questions than remain after the held-out split.")
 
-    formatter = FORMATTERS[args.answer_format]
+    formatter = ANSWER_FORMATTERS[args.answer_format]
     renderer = Renderer(formatter, few_shot=load_few_shot(args.few_shot, Path.cwd(), formatter), nudges=args.nudge)
     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer or args.model.split(":", 1)[0])
 

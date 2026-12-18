@@ -10,7 +10,7 @@ import httpx
 
 from tinker_workflows.data.benchmarks import BENCHMARKS, LEVEL_BENCHMARKS, Problem, load_benchmark, load_jsonl
 from tinker_workflows.data.few_shot import load_few_shot
-from tinker_workflows.evaluation.formatting import FORMATTERS
+from tinker_workflows.evaluation.formatting import ANSWER_FORMATTERS
 from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.evaluation.metrics import pass_at_k
 from tinker_workflows.evaluation.chat import complete
@@ -38,7 +38,7 @@ async def main(args):
         rows = load_jsonl(args.dataset)
     if args.limit:
         rows = rows[:args.limit]
-    renderer = Renderer(FORMATTERS[args.answer_format], few_shot=args.examples, nudges=args.nudge)
+    renderer = Renderer(ANSWER_FORMATTERS[args.answer_format], few_shot=args.examples, nudges=args.nudge)
     concurrency = asyncio.Semaphore(16)
     effort = {"default": None, "on": True, "off": False}[args.thinking]
     async with httpx.AsyncClient() as client:
@@ -91,7 +91,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
     parser.add_argument("--thinking", choices=("default", "on", "off"), default="default",
                         help="Request a reasoning mode on models that support it")
-    parser.add_argument("--answer-format", choices=FORMATTERS, default="boxed")
+    parser.add_argument("--answer-format", choices=ANSWER_FORMATTERS, default="boxed")
     parser.add_argument("--nudge", action="append", default=[], help="Append a prompt instruction")
     parser.add_argument("--few-shot", default="strawberry", metavar="NAME|off|FILE")
     parser.add_argument("--temperature", type=float, default=1.0)
@@ -108,7 +108,7 @@ if __name__ == "__main__":
     if args.top_k != -1 and args.top_k < 1:
         parser.error("Use a positive top-k or -1 for unlimited.")
     try:
-        args.examples = load_few_shot(args.few_shot, Path.cwd(), FORMATTERS[args.answer_format])
+        args.examples = load_few_shot(args.few_shot, Path.cwd(), ANSWER_FORMATTERS[args.answer_format])
     except (ValueError, OSError) as error:
         parser.error(str(error))
     if args.split and not args.benchmark:

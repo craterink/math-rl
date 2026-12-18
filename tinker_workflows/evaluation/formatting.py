@@ -13,7 +13,7 @@ def matches(answer: str | None, gold: str) -> bool:
     return bool(answer is not None and verify(parse(f"${gold}$"), parse(f"${answer}$")))
 
 
-class Formatter(ABC):
+class AnswerFormatter(ABC):
     """Describe an answer format and grade answers extracted from it."""
 
     prompt_suffix: ClassVar[str]
@@ -67,7 +67,7 @@ class Formatter(ABC):
         }
 
 
-class BoxedFormatter(Formatter):
+class BoxedAnswerFormatter(AnswerFormatter):
     prompt_suffix = r" Write your answer in \boxed{} format."
     answer_separator = " "
     timing_metric = "first_correct_box"
@@ -99,7 +99,7 @@ class BoxedFormatter(Formatter):
         return None, None
 
 
-class FinalLineFormatter(Formatter):
+class FinalLineAnswerFormatter(AnswerFormatter):
     prompt_suffix = "\nPut only the final answer on the last line."
 
     def extract_answer(self, text: str) -> str | None:
@@ -107,6 +107,6 @@ class FinalLineFormatter(Formatter):
         return lines[-1].strip().strip("$") if lines else None
 
 
-BOXED = BoxedFormatter()
-FINAL_LINE = FinalLineFormatter()
-FORMATTERS: dict[str, Formatter] = {"boxed": BOXED, "final-line": FINAL_LINE}
+BOXED = BoxedAnswerFormatter()
+FINAL_LINE = FinalLineAnswerFormatter()
+ANSWER_FORMATTERS: dict[str, AnswerFormatter] = {"boxed": BOXED, "final-line": FINAL_LINE}

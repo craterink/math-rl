@@ -111,7 +111,7 @@ async def run(args: argparse.Namespace) -> None:
         tokenizer, response_start=args.response_start, response_end=args.response_end,
     )
     with args.output.open("x") if args.output else nullcontext() as output:
-        async with TinkerLoRABackend.open(backend_config) as backend:
+        async with TinkerLoRABackend(backend_config).open() as backend:
             trainer = SyncRLTrainer(backend, config, evaluation, renderer, tokenizer, decode)
             async with aclosing(trainer.train(train_problems, eval_problems)) as steps:
                 async for metrics in steps:

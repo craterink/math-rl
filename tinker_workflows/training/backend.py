@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from typing import Protocol, TypeVar
 
@@ -84,78 +84,119 @@ class FixedPolicySampler(PolicySampler, Protocol):
     @property
     def policy(self) -> PolicyRef: ...
 
+    def open(self) -> AbstractAsyncContextManager[FixedPolicySampler]: ...
+
+
+class ManagedTrainingBackend(TrainingBackend[UpdateRequest], Protocol[UpdateRequest]):
+    def open(self) -> AbstractAsyncContextManager[TrainingBackend[UpdateRequest]]: ...
+
+    def checkpoint_sampler(self, path: str) -> FixedPolicySampler: ...
+
+
+async def _sample_rollouts(
+    client: tinker.SamplingClient,
+    semaphore: asyncio.Semaphore,
+    prompts: Sequence[list[int]],
+    count: int,
+    parameters: SamplingParams,
+) -> list[tuple[Rollout, ...]]:
+    sampling = tinker.SamplingParams(
+        max_tokens=parameters.max_tokens, temperature=parameters.temperature,
+        stop=list(parameters.stop_tokens) or None, seed=parameters.seed,
+    )
+
+    async def sample_prompt(prompt: list[int]) -> tuple[Rollout, ...]:
+        async with semaphore:
+            response = await client.sample(
+                prompt=tinker.ModelInput.from_ints(prompt), num_samples=count, sampling_params=sampling,
+            )
+        rollouts = []
+        for sequence in response.sequences:
+            if sequence.logprobs is None:
+                raise ValueError("Tinker returned a rollout without sampling logprobs.")
+            rollouts.append(Rollout(sequence.tokens, sequence.logprobs, sequence.stop_reason, sequence.sequence_id))
+        return tuple(rollouts)
+
+    return await asyncio.gather(*(sample_prompt(prompt) for prompt in prompts))
+
 
 class TinkerSamplingBackend:
-    """Sample one fixed Tinker model or checkpoint."""
+    """Configure a fixed Tinker model or checkpoint and open it for sampling."""
 
     def __init__(
-        self, client: tinker.SamplingClient, semaphore: asyncio.Semaphore, policy: PolicyRef = PolicyRef(0),
+        self, *, base_model: str | None = None, model_path: str | None = None, concurrency: int = 16,
     ) -> None:
-        self._client = client
-        self._sampling_semaphore = semaphore
-        self.policy = policy
+        if (base_model is None) == (model_path is None):
+            raise ValueError("Specify exactly one base model or checkpoint path.")
+        if concurrency < 1:
+            raise ValueError("Concurrency must be positive.")
+        self.base_model = base_model
+        self.model_path = model_path
+        self.concurrency = concurrency
+        self.policy = PolicyRef(0)
+        self._client: tinker.SamplingClient | None = None
+        self._sampling_semaphore = asyncio.Semaphore(concurrency)
+        self._is_open = False
 
-    @classmethod
     @asynccontextmanager
-    async def open(
-        cls, *, base_model: str | None = None, model_path: str | None = None, concurrency: int = 16,
-    ) -> AsyncIterator[TinkerSamplingBackend]:
-        with tinker.ServiceClient() as service:
-            client = await service.create_sampling_client(base_model=base_model, model_path=model_path)
-            yield cls(client, asyncio.Semaphore(concurrency))
+    async def open(self) -> AsyncIterator[TinkerSamplingBackend]:
+        if self._is_open:
+            raise RuntimeError("The sampler is already open.")
+        self._is_open = True
+        try:
+            with tinker.ServiceClient() as service:
+                self._sampling_semaphore = asyncio.Semaphore(self.concurrency)
+                self._client = await service.create_sampling_client(base_model=self.base_model, model_path=self.model_path)
+                yield self
+        finally:
+            self._client = None
+            self._is_open = False
 
     async def sample(
         self, policy: PolicyRef, prompts: Sequence[list[int]], *, count: int, parameters: SamplingParams,
     ) -> list[tuple[Rollout, ...]]:
+        if self._client is None:
+            raise RuntimeError("Open the sampler before sampling.")
         if policy != self.policy:
             raise ValueError("This sampler is bound to a single policy.")
-        sampler = self._client
-        sampling = tinker.SamplingParams(
-            max_tokens=parameters.max_tokens, temperature=parameters.temperature,
-            stop=list(parameters.stop_tokens) or None, seed=parameters.seed,
-        )
-
-        async def sample_prompt(prompt: list[int]) -> tuple[Rollout, ...]:
-            async with self._sampling_semaphore:
-                response = await sampler.sample(
-                    prompt=tinker.ModelInput.from_ints(prompt), num_samples=count, sampling_params=sampling,
-                )
-            rollouts = []
-            for sequence in response.sequences:
-                if sequence.logprobs is None:
-                    raise ValueError("Tinker returned a rollout without sampling logprobs.")
-                rollouts.append(Rollout(sequence.tokens, sequence.logprobs, sequence.stop_reason, sequence.sequence_id))
-            return tuple(rollouts)
-
-        return await asyncio.gather(*(sample_prompt(prompt) for prompt in prompts))
+        return await _sample_rollouts(self._client, self._sampling_semaphore, prompts, count, parameters)
 
 
 class TinkerLoRABackend:
-    """Apply RL and supervised updates to the same Tinker policy."""
+    """Configure and open a trainable Tinker policy for RL or supervised updates."""
 
-    def __init__(
-        self, config: TinkerLoRABackendConfig, client: tinker.TrainingClient, sampler: tinker.SamplingClient,
-    ) -> None:
-        self._client = client
-        self._sampler = sampler
-        self._default_rl_loss: RLLossName = config.loss
-        self._optimizer = config.optimizer.params
+    def __init__(self, config: TinkerLoRABackendConfig) -> None:
+        self.config = config
+        self._client: tinker.TrainingClient | None = None
+        self._sampler: tinker.SamplingClient | None = None
         self._sampling_semaphore = asyncio.Semaphore(config.concurrency)
         self._policy = PolicyRef(0)
+        self._is_open = False
 
-    @classmethod
     @asynccontextmanager
-    async def open(cls, config: TinkerLoRABackendConfig) -> AsyncIterator[TinkerLoRABackend]:
-        with tinker.ServiceClient() as service:
-            client = await service.create_lora_training_client(
-                base_model=config.model, rank=config.rank, seed=config.seed,
-                train_mlp="mlp" in config.targets, train_attn="attn" in config.targets,
-                train_unembed="unembed" in config.targets, optimizer=config.optimizer.algorithm,
-            )
-            sampler = await client.save_weights_and_get_sampling_client(
-                record_stability_info=requires_rollout_provenance(config.loss),
-            )
-            yield cls(config, client, sampler)
+    async def open(self) -> AsyncIterator[TinkerLoRABackend]:
+        if self._is_open:
+            raise RuntimeError("The backend is already open.")
+        self._is_open = True
+        config = self.config
+        try:
+            with tinker.ServiceClient() as service:
+                client = await service.create_lora_training_client(
+                    base_model=config.model, rank=config.rank, seed=config.seed,
+                    train_mlp="mlp" in config.targets, train_attn="attn" in config.targets,
+                    train_unembed="unembed" in config.targets, optimizer=config.optimizer.algorithm,
+                )
+                self._sampler = await client.save_weights_and_get_sampling_client(
+                    record_stability_info=requires_rollout_provenance(config.loss),
+                )
+                self._client = client
+                self._sampling_semaphore = asyncio.Semaphore(config.concurrency)
+                self._policy = PolicyRef(0)
+                yield self
+        finally:
+            self._client = None
+            self._sampler = None
+            self._is_open = False
 
     @property
     def current_policy(self) -> PolicyRef:
@@ -163,19 +204,26 @@ class TinkerLoRABackend:
 
     @property
     def default_rl_loss(self) -> RLLossName:
-        return self._default_rl_loss
+        return self.config.loss
+
+    def checkpoint_sampler(self, path: str) -> TinkerSamplingBackend:
+        return TinkerSamplingBackend(model_path=path, concurrency=self.config.concurrency)
 
     async def sample(
         self, policy: PolicyRef, prompts: Sequence[list[int]], *, count: int, parameters: SamplingParams,
     ) -> list[tuple[Rollout, ...]]:
+        if self._sampler is None:
+            raise RuntimeError("Open the backend before sampling.")
         if policy != self._policy:
             raise ValueError("This backend only samples from its current policy.")
-        sampler = TinkerSamplingBackend(self._sampler, self._sampling_semaphore, policy)
-        return await sampler.sample(policy, prompts, count=count, parameters=parameters)
+        return await _sample_rollouts(self._sampler, self._sampling_semaphore, prompts, count, parameters)
 
     async def update(
         self, request: RLUpdate | SupervisedUpdate, *, after_loss: AfterLoss | None = None,
     ) -> UpdateResult:
+        client = self._client
+        if client is None:
+            raise RuntimeError("Open the backend before updating.")
         loss_weight = request.loss_weight
         if loss_weight <= 0:
             raise ValueError("An update needs a positive total loss weight.")
@@ -183,7 +231,7 @@ class TinkerLoRABackend:
         loss_name: RLLossName | SupervisedLossName
         if isinstance(request, RLUpdate):
             objective = TinkerRLLoss(request.loss)
-            if objective.requires_rollout_provenance and not requires_rollout_provenance(self._default_rl_loss):
+            if objective.requires_rollout_provenance and not requires_rollout_provenance(self.config.loss):
                 raise ValueError("Open the Tinker backend with this loss to record rollout provenance before sampling.")
             loss_name = objective.name
             datums = [
@@ -195,17 +243,19 @@ class TinkerLoRABackend:
             loss_name = supervised.name
             datums = [supervised.pack_training_datum(example) for example in request.examples]
 
-        result = await self._client.forward_backward(datums, loss_fn=loss_name)
+        result = await client.forward_backward(datums, loss_fn=loss_name)
         loss = float(result.metrics["loss:sum"]) / loss_weight
         if after_loss is not None:
             await after_loss(loss, dict(result.metrics))
-        await self._client.optim_step(self._optimizer)
-        self._sampler = await self._client.save_weights_and_get_sampling_client(
-            record_stability_info=requires_rollout_provenance(self._default_rl_loss),
+        await client.optim_step(self.config.optimizer.params)
+        self._sampler = await client.save_weights_and_get_sampling_client(
+            record_stability_info=requires_rollout_provenance(self.config.loss),
         )
         self._policy = PolicyRef(self._policy.version + 1)
         return UpdateResult(self._policy, loss)
 
     async def save_checkpoint(self, name: str) -> str:
+        if self._client is None:
+            raise RuntimeError("Open the backend before saving a checkpoint.")
         weights = await self._client.save_weights_for_sampler(name)
         return weights.path

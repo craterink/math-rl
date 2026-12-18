@@ -17,7 +17,7 @@ Choose a built-in Tinker loss by name or give `TinkerLoRABackendConfig.loss` an 
 Python callers can use an open backend directly:
 
 ```python
-async with TinkerLoRABackend.open(backend_config) as backend:
+async with TinkerLoRABackend(backend_config).open() as backend:
     trainer = SyncRLTrainer(backend, config, evaluation, renderer, tokenizer, decode)
     async for metrics in trainer.train(training_problems, held_out_problems):
         print(metrics)
@@ -61,7 +61,7 @@ batch = [
     LabeledProblem(row, SupervisedTarget(renderer.formatter.format_answer(row["gold_answer"])))
     for row in warmup_problems
 ]
-async with TinkerLoRABackend.open(backend_config) as backend:
+async with TinkerLoRABackend(backend_config).open() as backend:
     evaluator = PolicyEvaluator(renderer, tokenizer, decode)
     sft = SupervisedTrainer(backend, evaluator, evaluation)
     async for metrics in sft.train([batch], held_out_problems):

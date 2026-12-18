@@ -66,7 +66,7 @@ class PolicyEvaluator:
     def correct(self, problem: Problem, rollout: Rollout) -> bool:
         if self.grade is not None:
             return self.grade(problem, rollout)
-        return self.renderer.formatter.grade(self.decode(rollout.tokens), problem["gold_answer"])[1]
+        return self.renderer.grade(problem, self.decode(rollout.tokens))[1]
 
     async def evaluate(
         self, sampler: PolicySampler, policy: PolicyRef, problems: Sequence[Problem], parameters: SamplingParams,

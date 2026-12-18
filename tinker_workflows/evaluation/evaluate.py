@@ -52,8 +52,11 @@ async def main(args):
                                             seed=seed, temperature=args.temperature, top_p=args.top_p, top_k=args.top_k,
                                             measure=False, reasoning_effort=effort, inspect_choice=reasoning_text)
                 visible = result.pop("visible")
-                answer, correct = renderer.formatter.grade(visible, row["gold_answer"])
+                answer, correct = renderer.grade(row, visible)
                 sample = dict(**row, **result, response=visible, answer=answer, correct=correct, thinking_mode=args.thinking)
+                if "choices" in row:
+                    sample["choice_labels"] = renderer.labels(row)
+                    sample["gold_answer"] = renderer.gold_answer(row)
                 if args.samples_per_question > 1:
                     sample["sample_index"] = index
                 return sample

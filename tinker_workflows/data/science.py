@@ -9,7 +9,7 @@ from pathlib import Path
 import random
 
 from .download import read_verified
-from .problem import Problem
+from .problem import Problem, permute_choices
 
 
 def load_gpqa_diamond(split: str = "test", *, seed: int = 41) -> list[Problem]:
@@ -24,11 +24,11 @@ def load_gpqa_diamond(split: str = "test", *, seed: int = 41) -> list[Problem]:
     for i, row in enumerate(csv.DictReader(io.StringIO(data))):
         choices = [row["Correct Answer"], *(row[f"Incorrect Answer {j}"] for j in range(1, 4))]
         order = rng.sample(range(4), 4)
-        options = "\n".join(f"({label}) {choices[j]}" for label, j in zip("ABCD", order, strict=True))
-        rows.append(Problem(
-            eval_index=i, source_id=f"gpqa_diamond/{i}", question=f"{row['Question']}\n\n{options}",
-            gold_answer="ABCD"[order.index(0)],
-        ))
+        problem = Problem(
+            eval_index=i, source_id=f"gpqa_diamond/{i}", question=row["Question"],
+            choices=choices, choice_labels="ABCD", choice_style="parentheses", gold_answer="A",
+        )
+        rows.append(permute_choices(problem, order))
     return rows
 
 
@@ -43,6 +43,7 @@ def load_biology(split: str = "test") -> list[Problem]:
             rows.append(Problem(
                 eval_index=len(rows), source_id=f"{item['pair']}-{label}", subject="biology",
                 pair=item["pair"], cohort=cohort, question=item["question"].format(label=label),
+                choices=item["choices"].copy(), choice_labels="1234", choice_style="compact",
                 gold_answer=item["gold_answer"],
             ))
     return rows

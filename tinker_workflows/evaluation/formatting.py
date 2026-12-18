@@ -113,6 +113,8 @@ class MultipleChoiceFormatter(Formatter):
     prompt_suffix = "\nPut only the chosen option label on the last line."
 
     def __init__(self, labels: str = "ABCDEFG") -> None:
+        if not labels or len(set(labels)) != len(labels) or any(c.isspace() for c in labels):
+            raise ValueError("Expected unique, non-whitespace option labels")
         self.labels = labels
 
     def extract_answer(self, text: str) -> str | None:
@@ -131,5 +133,5 @@ FORMATTERS: dict[str, Formatter] = {
     "boxed": BOXED,
     "final-line": FINAL_LINE,
     "choice": MultipleChoiceFormatter(),
-    "numbered-choice": MultipleChoiceFormatter("1234"),
+    "numbered-choice": MultipleChoiceFormatter("123456789"),
 }

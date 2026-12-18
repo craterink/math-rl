@@ -132,7 +132,7 @@ def few_shot_from_problems(problems: Sequence[Problem], formatter: Formatter) ->
     renderer = Renderer(formatter)
     for problem in problems:
         messages.extend(renderer.render(problem))
-        answer = formatter.format_answer(problem["gold_answer"])
+        answer = formatter.format_answer(renderer.gold_answer(problem))
         if explanation := problem.get("explanation"):
             answer = explanation + formatter.answer_separator + answer
         messages.append({"role": "assistant", "content": answer})

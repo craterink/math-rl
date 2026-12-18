@@ -10,7 +10,7 @@ from typing import cast
 
 from . import general_reasoning, math, multi_domain, science
 from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
-from .problem import Problem as Problem
+from .problem import Problem as Problem, choice_index
 
 
 @dataclass(frozen=True)
@@ -90,6 +90,8 @@ def load_jsonl(path: Path) -> list[Problem]:
             raise ValueError("Every row needs nonempty question and gold_answer strings.")
         if "explanation" in row and not isinstance(row["explanation"], str):
             raise ValueError("A problem explanation must be a string.")
+        if "choices" in row or "choice_labels" in row:
+            choice_index(cast(Problem, row))
         ids.add(index)
         rows.append(cast(Problem, row))
     if not rows:

@@ -39,7 +39,7 @@ class MultiDomainTests(unittest.TestCase):
         row, = load_benchmark("mmlu", "dev", subjects=["philosophy"])
         self.assertEqual(row.get("source_id"), "mmlu/dev/1")
         self.assertEqual(row["gold_answer"], "B")
-        self.assertIn("B. two", row["question"])
+        self.assertEqual(row.get("choices"), ["one", "two", "three", "four"])
         with self.assertRaises(ValueError):
             load_benchmark("mmlu", subjects=["unknown"])
 
@@ -47,10 +47,10 @@ class MultiDomainTests(unittest.TestCase):
 class ReasoningTests(unittest.TestCase):
     @patch("tinker_workflows.data.general_reasoning.read_verified")
     def test_bbh(self, read):
-        read.return_value = '{"examples":[{"input":"Q (G) last","target":"(G)"}]}'
+        read.return_value = '{"examples":[{"input":"Q\\nOptions:\\n(A) first\\n(B) last","target":"(B)"}]}'
         row, = load_benchmark("bbh_logical_deduction_seven_objects")
-        self.assertEqual(row["gold_answer"], "G")
-        self.assertEqual(row["question"], "Q (G) last")
+        self.assertEqual(row["gold_answer"], "B")
+        self.assertEqual(row["question"], "Q")
         with self.assertRaises(ValueError):
             load_benchmark("bbh_date_understanding", "train")
 
@@ -63,7 +63,7 @@ class ScienceTests(unittest.TestCase):
             "Q,yes,x,y,z\n"
         )
         row, = load_benchmark("gpqa_diamond")
-        self.assertIn(f"({row['gold_answer']}) yes", row["question"])
+        self.assertEqual(row.get("choices", [])["ABCD".index(row["gold_answer"])], "yes")
         self.assertEqual([row], load_benchmark("gpqa_diamond"))
 
     def test_biology_pairs(self):

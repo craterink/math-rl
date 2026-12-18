@@ -13,9 +13,8 @@ def load_mmlu(split: str = "test") -> list[Problem]:
     )
     rows = []
     for i, row in enumerate(data):
-        options = "\n".join(f"{label}. {choice}" for label, choice in zip("ABCD", row["choices"], strict=True))
         rows.append(Problem(
             eval_index=i, source_id=f"mmlu/{split}/{i}", subject=row["subject"],
-            question=f"{row['question']}\n\n{options}", gold_answer="ABCD"[row["answer"]],
+            question=row["question"], choices=row["choices"], choice_labels="ABCD", gold_answer="ABCD"[row["answer"]],
         ))
     return rows

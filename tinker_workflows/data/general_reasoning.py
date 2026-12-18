@@ -11,11 +11,22 @@ def _load_bbh(task: str, split: str, digest: str) -> list[Problem]:
         raise ValueError(f"{task} only provides a test set")
     url = f"https://raw.githubusercontent.com/suzgunmirac/BIG-Bench-Hard/main/bbh/{task}.json"
     examples = json.loads(read_verified(url, digest))["examples"]
-    return [
-        Problem(eval_index=i, source_id=f"bbh/{task}/{i}", subject=task,
-                question=row["input"], gold_answer=row["target"].strip("() "))
-        for i, row in enumerate(examples)
-    ]
+    rows = []
+    for i, row in enumerate(examples):
+        question, options = row["input"].split("\nOptions:\n")
+        lines = options.splitlines()
+        labels = "ABCDEFG"[:len(lines)]
+        choices = []
+        for label, line in zip(labels, lines, strict=True):
+            prefix = f"({label}) "
+            if not line.startswith(prefix):
+                raise ValueError(f"Unexpected option in {task} row {i}")
+            choices.append(line[len(prefix):])
+        rows.append(Problem(
+            eval_index=i, source_id=f"bbh/{task}/{i}", subject=task, question=question,
+            choices=choices, choice_labels=labels, choice_style="options", gold_answer=row["target"].strip("() "),
+        ))
+    return rows
 
 
 def load_date_understanding(split: str = "test") -> list[Problem]:

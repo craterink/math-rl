@@ -10,7 +10,7 @@ from tinker_workflows.evaluation.rendering import Message
 
 from .backend import PolicyRef, SamplingParams, TrainingBackend
 from .configs import EvalConfig
-from .evaluation import PolicyEvaluator, encode_chat
+from .evaluation import PolicyEvaluator
 from .hooks import EvaluationEvent, Observer, Observers, SnapshotEvent
 from .metrics import StepMetrics
 from .supervised_loss import SupervisedExample, SupervisedUpdate
@@ -33,8 +33,8 @@ def encode_supervised_example(evaluator: PolicyEvaluator, row: LabeledProblem) -
     assistant = Message(role="assistant", content=row.target.answer)
     if row.target.reasoning:
         assistant["reasoning_content"] = row.target.reasoning
-    prompt = encode_chat(evaluator.tokenizer, messages, add_generation_prompt=True)
-    full = encode_chat(evaluator.tokenizer, [*messages, assistant], add_generation_prompt=False)
+    prompt = evaluator.encode_messages(messages, add_generation_prompt=True)
+    full = evaluator.encode_messages([*messages, assistant], add_generation_prompt=False)
     if full[:len(prompt)] != prompt or len(full) <= len(prompt):
         raise ValueError("The target assistant turn must extend the student's generation prompt.")
     completion = tuple(full[len(prompt):])

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import httpx
 
-from tinker_workflows.data.benchmarks import BENCHMARKS, LEVEL_BENCHMARKS, Problem, load_benchmark, load_jsonl
+from tinker_workflows.data.benchmarks import BENCHMARKS, LEVEL_BENCHMARKS, Problem, default_answer_format, load_benchmark, load_jsonl
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.formatting import FORMATTERS
 from tinker_workflows.evaluation.rendering import Renderer
@@ -91,9 +91,9 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
     parser.add_argument("--thinking", choices=("default", "on", "off"), default="default",
                         help="Request a reasoning mode on models that support it")
-    parser.add_argument("--answer-format", choices=FORMATTERS, default="boxed")
+    parser.add_argument("--answer-format", choices=FORMATTERS)
     parser.add_argument("--nudge", action="append", default=[], help="Append a prompt instruction")
-    parser.add_argument("--few-shot", default="strawberry", metavar="NAME|off|FILE")
+    parser.add_argument("--few-shot", metavar="NAME|off|FILE")
     parser.add_argument("--temperature", type=float, default=1.0)
     parser.add_argument("--top-p", type=float, default=1.0)
     parser.add_argument("--top-k", type=int, default=-1)
@@ -101,6 +101,9 @@ if __name__ == "__main__":
     parser.add_argument("--samples-per-question", type=int, default=1)
     parser.add_argument("--pass-k", nargs="+", type=int, default=[1], metavar="K")
     args = parser.parse_args()
+    args.answer_format = args.answer_format or default_answer_format(args.benchmark)
+    if args.few_shot is None:
+        args.few_shot = "off" if args.answer_format in ("choice", "numbered-choice") else "strawberry"
     if any(k < 1 or k > args.samples_per_question for k in args.pass_k):
         parser.error("Each pass@k needs 1 <= k <= samples-per-question.")
     if not math.isfinite(args.temperature) or args.temperature < 0 or not 0 < args.top_p <= 1:

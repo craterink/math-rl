@@ -15,7 +15,7 @@ from typing import get_args
 from tinker.types import AdamParams
 from transformers import AutoTokenizer
 
-from tinker_workflows.data.benchmarks import BENCHMARKS, load_benchmark, load_jsonl
+from tinker_workflows.data.benchmarks import BENCHMARKS, default_answer_format, load_benchmark, load_jsonl
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.decoding import make_response_decoder
 from tinker_workflows.evaluation.formatting import FORMATTERS
@@ -39,7 +39,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--response-start", help="Require this marker and grade text after its last occurrence",
     )
     parser.add_argument("--response-end", help="Stop grading at this marker")
-    parser.add_argument("--answer-format", choices=FORMATTERS, default="boxed")
+    parser.add_argument("--answer-format", choices=FORMATTERS)
     parser.add_argument("--few-shot", default="off", metavar="NAME|off|FILE")
     parser.add_argument("--nudge", action="append", default=[])
     parser.add_argument("--rank", type=int, required=True)
@@ -61,6 +61,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--concurrency", type=int, default=16)
     parser.add_argument("--output", type=Path, help="Also write step metrics to a new JSONL file")
     args = parser.parse_args(argv)
+    args.answer_format = args.answer_format or default_answer_format(args.benchmark)
     if args.dataset and (args.level is not None or args.split):
         parser.error("--split and --level require --benchmark")
     if args.eval_examples < 1:

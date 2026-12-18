@@ -25,6 +25,13 @@ BENCHMARKS = tuple(_LOADERS)
 LEVEL_BENCHMARKS = ("math500", "math_lighteval")
 
 
+_ANSWER_FORMATS: dict[str, str] = {}
+
+
+def default_answer_format(name: str | None) -> str:
+    return _ANSWER_FORMATS.get(name or "", "boxed")
+
+
 def load_benchmark(name: str, split: str | None = None, *, level: int | None = None) -> list[Problem]:
     """Return rows with eval_index, question, gold_answer, and dataset metadata."""
     if level is not None and name not in LEVEL_BENCHMARKS:

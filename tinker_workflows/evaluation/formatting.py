@@ -1,4 +1,4 @@
-"""Answer instructions, extraction, and grading for math reasoning."""
+"""Answer instructions, extraction, and grading for benchmark responses."""
 
 from __future__ import annotations
 
@@ -107,6 +107,29 @@ class FinalLineFormatter(Formatter):
         return lines[-1].strip().strip("$") if lines else None
 
 
+class MultipleChoiceFormatter(Formatter):
+    """Grade only a standalone option label on the final visible line."""
+
+    prompt_suffix = "\nPut only the chosen option label on the last line."
+
+    def __init__(self, labels: str = "ABCDEFG") -> None:
+        self.labels = labels
+
+    def extract_answer(self, text: str) -> str | None:
+        lines = text.strip().splitlines()
+        answer = lines[-1].strip() if lines else ""
+        return answer if len(answer) == 1 and answer in self.labels else None
+
+    def grade(self, text: str, gold: str) -> tuple[str | None, bool]:
+        answer = self.extract_answer(text)
+        return answer, answer == gold
+
+
 BOXED = BoxedFormatter()
 FINAL_LINE = FinalLineFormatter()
-FORMATTERS: dict[str, Formatter] = {"boxed": BOXED, "final-line": FINAL_LINE}
+FORMATTERS: dict[str, Formatter] = {
+    "boxed": BOXED,
+    "final-line": FINAL_LINE,
+    "choice": MultipleChoiceFormatter(),
+    "numbered-choice": MultipleChoiceFormatter("1234"),
+}

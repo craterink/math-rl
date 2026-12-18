@@ -12,7 +12,7 @@ The CLI's `--learning-rate` sets AdamW's step size. Python callers can pass `Opt
 
 The default `GroupRelativeStrategy` centers rewards within each rollout group. Pass an [`RLStrategy`](rl_strategies.py) as `SyncRLTrainer(..., strategy=...)` to assign different per-token advantages.
 
-Choose a built-in Tinker loss by name or give `TinkerLoRABackendConfig.loss` an [`RLLoss`](rl_loss.py) that defines how to pack its training data.
+Choose a built-in Tinker loss by name with `TinkerLoRABackendConfig.loss`.
 
 Python callers can use an open backend directly:
 
@@ -75,3 +75,32 @@ Both phases use the same adapter and optimizer. Each calls
 `backend.update()` with a request that pairs the loss with its inputs.
 `RLUpdate` carries sampled tokens, sampling logprobs, and advantages.
 `SupervisedUpdate` carries target tokens and loss weights.
+
+### Teacher-trace distillation
+
+[`DistillationRunner`](distillation.py) opens the teacher, student and selected
+checkpoint through managed backend wrappers. Supply an evaluator for
+each model, trace acceptance, sampling and training settings. The runner selects the best development checkpoint by accuracy
+unless a custom score is supplied.
+
+```python
+from tinker_workflows.training.backend import TinkerManagedBackend
+from tinker_workflows.training.distillation import DistillationRunner
+
+runner = DistillationRunner(
+    teacher=TinkerManagedBackend.sampling(base_model=teacher_model),
+    student=TinkerManagedBackend.lora(student_config),
+    teacher_evaluator=teacher_evaluator, student_evaluator=student_evaluator,
+    accept=accept_trace, teacher_sampling=teacher_sampling,
+    evaluation=evaluation, batch_size=24,
+)
+traces = await runner.collect_teacher_traces(training_problems)
+teacher_scores = await runner.evaluate_teacher(dev)
+result = await runner.distill_student(fallback_labels, traces, dev)
+locked_scores = await runner.evaluate_student(result.best_checkpoint, locked)
+```
+
+Compose the four stages as needed. For instance, collect teacher traces once
+and pass them to `distill_student()` for subsequent student runs. The result
+contains the final and best student checkpoint paths, prepared targets,
+training metrics, and development scores. Experiments can persist these results.

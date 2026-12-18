@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from statistics import fmean
-from typing import cast
+from typing import Any, cast
 
 from transformers import PreTrainedTokenizerBase
 
@@ -17,11 +17,12 @@ from .backend import PolicyRef, PolicySampler, Rollout, SamplingParams
 
 def encode_chat(
     tokenizer: PreTrainedTokenizerBase, messages: list[Message], *, add_generation_prompt: bool,
+    **chat_template_kwargs: Any,
 ) -> list[int]:
     # Transformers' annotations don't distinguish a single un-tokenized conversation.
     conversation = cast(list[dict[str, str]], messages)
     text = cast(str, tokenizer.apply_chat_template(
-        conversation, tokenize=False, add_generation_prompt=add_generation_prompt,
+        conversation, tokenize=False, add_generation_prompt=add_generation_prompt, **chat_template_kwargs,
     ))
     return tokenizer.encode(text, add_special_tokens=False)
 
@@ -39,6 +40,7 @@ class PolicyEvaluator:
     tokenizer: PreTrainedTokenizerBase
     decode: Callable[[list[int]], str]
     grade: Callable[[Problem, Rollout], bool] | None = None
+    chat_template_kwargs: Mapping[str, object] = field(default_factory=dict)
 
     @property
     def stop_tokens(self) -> tuple[int, ...]:
@@ -49,8 +51,13 @@ class PolicyEvaluator:
             return tuple(token for token in eos if isinstance(token, int))
         return ()
 
+    def encode_messages(self, messages: list[Message], *, add_generation_prompt: bool) -> list[int]:
+        return encode_chat(
+            self.tokenizer, messages, add_generation_prompt=add_generation_prompt, **self.chat_template_kwargs,
+        )
+
     def prompt(self, problem: Problem) -> list[int]:
-        return encode_chat(self.tokenizer, self.renderer.render(problem), add_generation_prompt=True)
+        return self.encode_messages(self.renderer.render(problem), add_generation_prompt=True)
 
     async def sample_groups(
         self, sampler: PolicySampler, policy: PolicyRef, problems: Sequence[Problem],

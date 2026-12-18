@@ -1,37 +1,70 @@
-"""Evaluate a Tinker-hosted chat model or sampler checkpoint on a math dataset."""
+"""Sample and grade chat completions on a math dataset."""
+from __future__ import annotations
+
 import argparse
 import asyncio
 import json
 import math
-import os
 from pathlib import Path
 
-import httpx
+from collections.abc import Sequence
+from dataclasses import replace
+from typing import NotRequired
 
 from tinker_workflows.data.benchmarks import BENCHMARKS, LEVEL_BENCHMARKS, Problem, load_benchmark, load_jsonl
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.formatting import FORMATTERS
 from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.evaluation.metrics import pass_at_k
-from tinker_workflows.evaluation.chat import complete
-
-
-def reasoning_text(choice):
-    return {"reasoning": choice["message"].get("reasoning_content") or ""}
+from tinker_workflows.evaluation.backend import (
+    CompletionDetails, SamplingBackend, SamplingConfig, ThinkingMode, TinkerSamplingBackend,
+)
 
 
 ROOT = Path(__file__).resolve().parent
 
 
-async def main(args):
-    if not os.environ.get("TINKER_API_KEY"):
-        config = ROOT / ".env"
-        line = config.read_text().strip() if config.is_file() else ""
-        key, separator, value = line.partition("=")
-        if key != "TINKER_API_KEY" or not separator or not value:
-            raise SystemExit("Set TINKER_API_KEY in the local .env file.")
-        os.environ[key] = value
+class ScoredSample(Problem, CompletionDetails):
+    response: str
+    answer: str | None
+    correct: bool
+    thinking_mode: ThinkingMode
+    sample_index: NotRequired[int]
 
+
+async def evaluate_rows(
+    rows: Sequence[Problem],
+    renderer: Renderer,
+    backend: SamplingBackend,
+    config: SamplingConfig,
+    *,
+    samples_per_question: int,
+) -> list[list[ScoredSample]]:
+    concurrency = asyncio.Semaphore(16)
+
+    async def evaluate(row: Problem) -> list[ScoredSample]:
+        prompt = renderer.render(row)
+
+        async def draw(index: int) -> ScoredSample:
+            request = config if config.seed is None else replace(config, seed=config.seed + index)
+            async with concurrency:
+                result = await backend.sample(prompt, request)
+            answer, correct = renderer.formatter.grade(result["visible"], row["gold_answer"])
+            sample = ScoredSample(
+                **row, reasoning=result["reasoning"], reasoning_tokens=result["reasoning_tokens"],
+                prompt_tokens=result["prompt_tokens"], tokens=result["tokens"], finish=result["finish"],
+                response=result["visible"], answer=answer, correct=correct, thinking_mode=config.thinking,
+            )
+            if samples_per_question > 1:
+                sample["sample_index"] = index
+            return sample
+
+        return await asyncio.gather(*(draw(i) for i in range(samples_per_question)))
+
+    return await asyncio.gather(*(evaluate(row) for row in rows))
+
+
+async def main(args: argparse.Namespace) -> None:
     if args.benchmark:
         rows = load_benchmark(args.benchmark, split=args.split, level=args.level)
     else:
@@ -39,28 +72,9 @@ async def main(args):
     if args.limit:
         rows = rows[:args.limit]
     renderer = Renderer(FORMATTERS[args.answer_format], few_shot=args.examples, nudges=args.nudge)
-    concurrency = asyncio.Semaphore(16)
-    effort = {"default": None, "on": True, "off": False}[args.thinking]
-    async with httpx.AsyncClient() as client:
-        async def evaluate(row: Problem):
-            prompt = renderer.render(row)
-
-            async def draw(index):
-                seed = None if args.seed is None else args.seed + index
-                async with concurrency:
-                    result = await complete(client, args.checkpoint or args.model, prompt, budget=args.max_tokens,
-                                            seed=seed, temperature=args.temperature, top_p=args.top_p, top_k=args.top_k,
-                                            measure=False, reasoning_effort=effort, inspect_choice=reasoning_text)
-                visible = result.pop("visible")
-                answer, correct = renderer.formatter.grade(visible, row["gold_answer"])
-                sample = dict(**row, **result, response=visible, answer=answer, correct=correct, thinking_mode=args.thinking)
-                if args.samples_per_question > 1:
-                    sample["sample_index"] = index
-                return sample
-
-            return await asyncio.gather(*(draw(i) for i in range(args.samples_per_question)))
-
-        groups = await asyncio.gather(*(evaluate(row) for row in rows))
+    config = SamplingConfig(args.max_tokens, args.temperature, args.top_p, args.top_k, args.seed, args.thinking)
+    async with TinkerSamplingBackend.open(args.checkpoint or args.model) as backend:
+        groups = await evaluate_rows(rows, renderer, backend, config, samples_per_question=args.samples_per_question)
 
     results = [sample for group in groups for sample in group]
     args.output.write_text(

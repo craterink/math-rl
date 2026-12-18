@@ -7,13 +7,18 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
-from . import math, multi_domain
+from . import general_reasoning, math, multi_domain
 from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
 from .problem import Problem as Problem
 
 
-_LOADERS = {
+_CHOICE_LOADERS = {
+    "bbh_date_understanding": general_reasoning.load_date_understanding,
+    "bbh_logical_deduction_seven_objects": general_reasoning.load_logical_deduction_seven_objects,
     "mmlu": multi_domain.load_mmlu,
+}
+_LOADERS = {
+    **_CHOICE_LOADERS,
     "gsm8k": load_gsm8k,
     "math500": load_math500,
     "aime2025": load_aime2025,
@@ -27,11 +32,8 @@ BENCHMARKS = tuple(_LOADERS)
 LEVEL_BENCHMARKS = ("math500", "math_lighteval")
 
 
-_ANSWER_FORMATS: dict[str, str] = {"mmlu": "choice"}
-
-
 def default_answer_format(name: str | None) -> str:
-    return _ANSWER_FORMATS.get(name or "", "boxed")
+    return "choice" if name in _CHOICE_LOADERS else "boxed"
 
 
 def load_benchmark(

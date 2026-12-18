@@ -33,3 +33,14 @@ class MultiDomainTests(unittest.TestCase):
         self.assertIn("B. two", row["question"])
         with self.assertRaises(ValueError):
             load_benchmark("mmlu", subjects=["unknown"])
+
+
+class ReasoningTests(unittest.TestCase):
+    @patch("tinker_workflows.data.general_reasoning.read_verified")
+    def test_bbh(self, read):
+        read.return_value = '{"examples":[{"input":"Q (G) last","target":"(G)"}]}'
+        row, = load_benchmark("bbh_logical_deduction_seven_objects")
+        self.assertEqual(row["gold_answer"], "G")
+        self.assertEqual(row["question"], "Q (G) last")
+        with self.assertRaises(ValueError):
+            load_benchmark("bbh_date_understanding", "train")

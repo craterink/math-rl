@@ -80,7 +80,7 @@ class RLBackend(TrainingBackend[RLUpdate], Protocol):
     def default_rl_loss(self) -> RLLossName: ...
 
 
-class TinkerRLBackend:
+class TinkerBackend:
     """Apply RL and supervised updates to the same Tinker policy."""
 
     def __init__(
@@ -95,7 +95,7 @@ class TinkerRLBackend:
 
     @classmethod
     @asynccontextmanager
-    async def open(cls, config: TinkerBackendConfig) -> AsyncIterator[TinkerRLBackend]:
+    async def open(cls, config: TinkerBackendConfig) -> AsyncIterator[TinkerBackend]:
         with tinker.ServiceClient() as service:
             client = await service.create_lora_training_client(
                 base_model=config.model, rank=config.rank, seed=config.seed,

@@ -8,14 +8,14 @@ from tinker_workflows.data.few_shot import load_few_shot
 
 
 from .formatting import BOXED
-from .rendering import Message, Renderer
+from .rendering import Message, MessageRenderer
 
 URL = "https://tinker.thinkingmachines.dev/services/tinker-prod/oai/api/v1/chat/completions"
 
 
 def messages(question: str, few_shot: str = "off") -> list[Message]:
     examples = load_few_shot(few_shot, Path.cwd(), BOXED)
-    return Renderer(BOXED, examples).render(question)
+    return MessageRenderer(BOXED, examples).render(question)
 
 
 def reasoning_length(choice):

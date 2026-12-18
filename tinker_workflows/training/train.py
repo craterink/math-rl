@@ -19,7 +19,7 @@ from tinker_workflows.data.benchmarks import BENCHMARKS, load_benchmark, load_js
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.decoding import make_response_decoder
 from tinker_workflows.evaluation.formatting import ANSWER_FORMATTERS
-from tinker_workflows.evaluation.rendering import Renderer
+from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.training.backend import TinkerManagedBackend
 from tinker_workflows.training.configs import EvalConfig, OptimizerSettings, Target, TinkerLoRABackendConfig, TrainerConfig
 from tinker_workflows.training.rl_loss import RLLossName
@@ -104,7 +104,7 @@ async def run(args: argparse.Namespace) -> None:
         raise ValueError("Requested more training questions than remain after the held-out split.")
 
     formatter = ANSWER_FORMATTERS[args.answer_format]
-    renderer = Renderer(formatter, few_shot=load_few_shot(args.few_shot, Path.cwd(), formatter), nudges=args.nudge)
+    renderer = MessageRenderer(formatter, few_shot=load_few_shot(args.few_shot, Path.cwd(), formatter), nudges=args.nudge)
     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer or args.model.split(":", 1)[0])
 
     decode = make_response_decoder(

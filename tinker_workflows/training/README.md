@@ -58,7 +58,7 @@ from tinker_workflows.training.evaluation import PolicyEvaluator
 from tinker_workflows.training.sft_trainer import LabeledProblem, SupervisedTarget, SupervisedTrainer
 
 batch = [
-    LabeledProblem(row, SupervisedTarget(renderer.formatter.format_answer(row["gold_answer"])))
+    LabeledProblem(row, SupervisedTarget(renderer.answer_formatter.format_answer(row["gold_answer"])))
     for row in warmup_problems
 ]
 async with TinkerManagedBackend.lora(backend_config).open() as backend:

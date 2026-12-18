@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from transformers import PreTrainedTokenizerBase
 
 from tinker_workflows.data.benchmarks import Problem
-from tinker_workflows.evaluation.rendering import Renderer
+from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.training.backend import PolicyRef, RLBackend, SamplingParams, TrainingExample
 from tinker_workflows.training.configs import EvalConfig, TrainerConfig
 from tinker_workflows.training.evaluation import PolicyEvaluator, RolloutGroup as RolloutGroup
@@ -32,7 +32,7 @@ class SyncRLTrainer:
         backend: RLBackend,
         config: TrainerConfig,
         evaluation: EvalConfig,
-        renderer: Renderer,
+        renderer: MessageRenderer,
         tokenizer: PreTrainedTokenizerBase,
         decode: Callable[[list[int]], str],
         *,

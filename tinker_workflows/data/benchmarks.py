@@ -6,11 +6,22 @@ import json
 from pathlib import Path
 from typing import cast
 
+from . import math
 from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
 from .problem import Problem as Problem
 
 
-BENCHMARKS = ("gsm8k", "math500", "aime2025", "math_lighteval")
+_LOADERS = {
+    "gsm8k": load_gsm8k,
+    "math500": load_math500,
+    "aime2025": load_aime2025,
+    "math_lighteval": load_math_lighteval,
+    "gsm8k_platinum": math.load_gsm8k_platinum,
+    "amc": math.load_amc,
+    "olympiadbench": math.load_olympiadbench,
+    "omni_math": math.load_omni_math,
+}
+BENCHMARKS = tuple(_LOADERS)
 LEVEL_BENCHMARKS = ("math500", "math_lighteval")
 
 
@@ -18,15 +29,14 @@ def load_benchmark(name: str, split: str | None = None, *, level: int | None = N
     """Return rows with eval_index, question, gold_answer, and dataset metadata."""
     if level is not None and name not in LEVEL_BENCHMARKS:
         raise ValueError(f"{name} does not support filtering by level")
-    if name == "gsm8k":
-        return load_gsm8k(split or "test")
+    if name not in _LOADERS:
+        raise ValueError(f"Unknown benchmark: {name}")
     if name == "math500":
         return load_math500(split or "test", level=level)
-    if name == "aime2025":
-        return load_aime2025(split or "train")
     if name == "math_lighteval":
         return load_math_lighteval(split or "train", level=level)
-    raise ValueError(f"Unknown benchmark: {name}")
+    loader = _LOADERS[name]
+    return loader(split) if split else loader()
 
 
 def load_jsonl(path: Path) -> list[Problem]:

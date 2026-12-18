@@ -1,0 +1,22 @@
+import unittest
+from unittest.mock import patch
+
+from tinker_workflows.data.benchmarks import load_benchmark
+
+
+class MathTests(unittest.TestCase):
+    def test_level_filter(self):
+        with self.assertRaises(ValueError):
+            load_benchmark("amc", level=1)
+
+    @patch("datasets.load_dataset")
+    def test_math_sources(self, load):
+        load.return_value = [dict(question="Q", answer="work #### 7")]
+        self.assertEqual(load_benchmark("gsm8k_platinum")[0]["gold_answer"], "7")
+        load.return_value = [dict(problem="Q", url="source", answer=42.0)]
+        self.assertEqual(load_benchmark("amc")[0]["gold_answer"], "42")
+        load.return_value = [dict(is_multiple_answer=True), dict(
+            is_multiple_answer=False, id=3, question="Q", final_answer=["2"], subfield="Algebra")]
+        self.assertEqual(load_benchmark("olympiadbench")[0]["eval_index"], 1)
+        load.return_value = [dict(answer=" "), dict(problem="Q", domain=["Geometry"], answer=" x ")]
+        self.assertEqual(load_benchmark("omni_math")[0]["gold_answer"], "x")

@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from tinker_workflows.evaluation.formatting import BOXED
 
+from .huggingface import load_rows
 from .problem import Problem
 
 
 def load_gsm8k(split: str = "test") -> list[Problem]:
-    from datasets import load_dataset
-
-    dataset = load_dataset(
+    dataset = load_rows(
         "openai/gsm8k", "main", split=split,
         revision="740312add88f781978c0658806c59bc2815b9866",
     )
@@ -21,9 +20,7 @@ def load_gsm8k(split: str = "test") -> list[Problem]:
 
 
 def load_math500(split: str = "test", *, level: int | None = None) -> list[Problem]:
-    from datasets import load_dataset
-
-    dataset = load_dataset(
+    dataset = load_rows(
         "HuggingFaceH4/MATH-500", split=split,
         revision="6e4ed1a2a79af7d8630a6b768ec859cb5af4d3be",
     )
@@ -36,9 +33,7 @@ def load_math500(split: str = "test", *, level: int | None = None) -> list[Probl
 
 
 def load_aime2025(split: str = "train") -> list[Problem]:
-    from datasets import load_dataset
-
-    dataset = load_dataset(
+    dataset = load_rows(
         "MathArena/aime_2025", split=split,
         revision="c94da77eb22bbd6439e62a323bec18493a421302",
     )
@@ -49,9 +44,7 @@ def load_aime2025(split: str = "train") -> list[Problem]:
 
 
 def load_math_lighteval(split: str = "train", *, level: int | None = None) -> list[Problem]:
-    from datasets import load_dataset
-
-    dataset = load_dataset(
+    dataset = load_rows(
         "DigitalLearningGmbH/MATH-lighteval", "default", split=split,
         revision="0530c78699ea5e8eb5530600900e1f328b48acad",
     )
@@ -69,3 +62,51 @@ def load_math_lighteval(split: str = "train", *, level: int | None = None) -> li
             rows.append(Problem(eval_index=index, question=question, gold_answer=gold,
                              level=difficulty, subject=item["type"]))
     return rows
+
+
+def load_gsm8k_platinum(split: str = "test") -> list[Problem]:
+    data = load_rows(
+        "madrylab/gsm8k-platinum", "main", split=split,
+        revision="e762492455a1cf7967de89f05b6bef72fc713b66",
+    )
+    return [
+        Problem(eval_index=i, question=row["question"], gold_answer=row["answer"].rsplit("####", 1)[1].strip())
+        for i, row in enumerate(data)
+    ]
+
+
+def load_amc(split: str = "train") -> list[Problem]:
+    """AIMO's integer-answer AMC validation set, published under train."""
+    data = load_rows(
+        "project-numina/aimo-validation-amc", split=split,
+        revision="69d78a4a2c840e82d69af6bc742bda09005f6316",
+    )
+    return [
+        Problem(eval_index=i, source_id=row["url"], question=row["problem"], gold_answer=str(int(row["answer"])))
+        for i, row in enumerate(data)
+    ]
+
+
+def load_olympiadbench(split: str = "train") -> list[Problem]:
+    """English, text-only competition math with one open-ended answer."""
+    data = load_rows(
+        "Hothan/OlympiadBench", "OE_TO_maths_en_COMP", split=split,
+        revision="91184b52131e7fc9455fef848035173aea8cc01a",
+    )
+    return [
+        Problem(eval_index=i, source_id=str(row["id"]), question=row["question"],
+                gold_answer=row["final_answer"][0], subject=row["subfield"])
+        for i, row in enumerate(data) if not row["is_multiple_answer"]
+    ]
+
+
+def load_omni_math(split: str = "test") -> list[Problem]:
+    data = load_rows(
+        "KbsdJames/Omni-MATH", split=split,
+        revision="40ba231d8f16e29ecd40e6407e2c8640145a8f62",
+    )
+    return [
+        Problem(eval_index=i, question=row["problem"], gold_answer=row["answer"].strip(),
+                subject="; ".join(row["domain"]))
+        for i, row in enumerate(data) if row["answer"].strip()
+    ]

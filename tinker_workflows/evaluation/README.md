@@ -20,12 +20,12 @@ Use `BoxedAnswerFormatter` or `FinalLineAnswerFormatter` for the built-in format
 ```python
 from tinker_workflows.data.benchmarks import load_benchmark
 from tinker_workflows.evaluation.formatting import BOXED
-from tinker_workflows.evaluation.rendering import Renderer
+from tinker_workflows.evaluation.rendering import MessageRenderer
 
 problem = load_benchmark("math500", level=5)[0]
-renderer = Renderer(BOXED, nudges=("Explain your reasoning clearly.",))
+renderer = MessageRenderer(BOXED, nudges=("Explain your reasoning clearly.",))
 messages = renderer.render(problem)
-answer, correct = renderer.formatter.grade(visible_completion, problem["gold_answer"])
+answer, correct = renderer.answer_formatter.grade(visible_completion, problem["gold_answer"])
 ```
 
 Use `--few-shot strawberry` for the evaluator default, `--few-shot gsm-default` for the eight GSM8K examples, or `--few-shot off`. The same option accepts a JSONL file of `Problem` rows with optional `explanation` fields or a JSON file of rendered user/assistant messages. To build examples from rows in Python, use `few_shot_from_problems(problems, formatter)` from `tinker_workflows.data.few_shot`.

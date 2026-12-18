@@ -12,7 +12,7 @@ from tinker_workflows.data.benchmarks import load_benchmark
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.chat import URL
 from tinker_workflows.evaluation.formatting import BOXED
-from tinker_workflows.evaluation.rendering import Renderer
+from tinker_workflows.evaluation.rendering import MessageRenderer
 
 MODELS = ["thinkingmachines/Inkling-2-Mini-Base", "thinkingmachines/Inkling-2-Mini"]
 TEMPERATURES = [0.7, 1.0, 1.25, 1.5, 1.75, 2.0]
@@ -21,7 +21,7 @@ async def run(directory: Path, few_shot: str = "strawberry") -> None:
     examples = load_few_shot(few_shot, Path.cwd(), BOXED)
     rows = {row["eval_index"]: row for row in load_benchmark("math500", level=5)}
     ids = random.Random(952).sample(list(rows), 24)
-    renderer = Renderer(BOXED, examples)
+    renderer = MessageRenderer(BOXED, examples)
     directory.mkdir(parents=True, exist_ok=True)
     preset_path = directory / ".few-shot"
     if not preset_path.exists():
@@ -51,7 +51,7 @@ async def run(directory: Path, few_shot: str = "strawberry") -> None:
                 if response.is_error:
                     raise RuntimeError(f"{response.status_code}: {response.text[:400]}")
                 choice = response.json()["choices"][0]
-                answer, correct = renderer.formatter.grade(choice["text"], rows[i]["gold_answer"])
+                answer, correct = renderer.answer_formatter.grade(choice["text"], rows[i]["gold_answer"])
                 path.write_text(json.dumps(dict(model=model, problem=i, temperature=temp, seed=seed,
                         text=choice["text"], answer=answer, correct=correct, finish=choice["finish_reason"])))
         jobs = [(m,i,t,s) for m in MODELS for i in ids for t in TEMPERATURES for s in range(2)]

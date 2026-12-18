@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from tinker_workflows.evaluation.formatting import BOXED, AnswerFormatter
-from tinker_workflows.evaluation.rendering import Message, Renderer
+from tinker_workflows.evaluation.rendering import Message, MessageRenderer
 
 from .benchmarks import Problem, load_jsonl
 
@@ -129,7 +129,7 @@ _PRESETS: dict[str, tuple[Problem, ...]] = {
 def few_shot_from_problems(problems: Sequence[Problem], formatter: AnswerFormatter) -> list[Message]:
     """Render each question, optional explanation, and formatted gold answer."""
     messages: list[Message] = []
-    renderer = Renderer(formatter)
+    renderer = MessageRenderer(formatter)
     for problem in problems:
         messages.extend(renderer.render(problem))
         answer = formatter.format_answer(problem["gold_answer"])

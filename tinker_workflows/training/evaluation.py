@@ -10,7 +10,7 @@ from typing import Any, cast
 from transformers import PreTrainedTokenizerBase
 
 from tinker_workflows.data.benchmarks import Problem
-from tinker_workflows.evaluation.rendering import Message, Renderer
+from tinker_workflows.evaluation.rendering import Message, MessageRenderer
 
 from .backend import PolicyRef, PolicySampler, Rollout, SamplingParams
 
@@ -36,7 +36,7 @@ class RolloutGroup:
 
 @dataclass(frozen=True)
 class PolicyEvaluator:
-    renderer: Renderer
+    renderer: MessageRenderer
     tokenizer: PreTrainedTokenizerBase
     decode: Callable[[list[int]], str]
     grade: Callable[[Problem, Rollout], bool] | None = None
@@ -73,7 +73,7 @@ class PolicyEvaluator:
     def correct(self, problem: Problem, rollout: Rollout) -> bool:
         if self.grade is not None:
             return self.grade(problem, rollout)
-        return self.renderer.formatter.grade(self.decode(rollout.tokens), problem["gold_answer"])[1]
+        return self.renderer.answer_formatter.grade(self.decode(rollout.tokens), problem["gold_answer"])[1]
 
     async def evaluate(
         self, sampler: PolicySampler, policy: PolicyRef, problems: Sequence[Problem], parameters: SamplingParams,

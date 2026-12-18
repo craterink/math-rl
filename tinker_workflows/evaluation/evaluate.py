@@ -11,7 +11,7 @@ import httpx
 from tinker_workflows.data.benchmarks import BENCHMARKS, LEVEL_BENCHMARKS, Problem, load_benchmark, load_jsonl
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.formatting import ANSWER_FORMATTERS
-from tinker_workflows.evaluation.rendering import Renderer
+from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.evaluation.metrics import pass_at_k
 from tinker_workflows.evaluation.chat import complete
 
@@ -38,7 +38,7 @@ async def main(args):
         rows = load_jsonl(args.dataset)
     if args.limit:
         rows = rows[:args.limit]
-    renderer = Renderer(ANSWER_FORMATTERS[args.answer_format], few_shot=args.examples, nudges=args.nudge)
+    renderer = MessageRenderer(ANSWER_FORMATTERS[args.answer_format], few_shot=args.examples, nudges=args.nudge)
     concurrency = asyncio.Semaphore(16)
     effort = {"default": None, "on": True, "off": False}[args.thinking]
     async with httpx.AsyncClient() as client:
@@ -52,7 +52,7 @@ async def main(args):
                                             seed=seed, temperature=args.temperature, top_p=args.top_p, top_k=args.top_k,
                                             measure=False, reasoning_effort=effort, inspect_choice=reasoning_text)
                 visible = result.pop("visible")
-                answer, correct = renderer.formatter.grade(visible, row["gold_answer"])
+                answer, correct = renderer.answer_formatter.grade(visible, row["gold_answer"])
                 sample = dict(**row, **result, response=visible, answer=answer, correct=correct, thinking_mode=args.thinking)
                 if args.samples_per_question > 1:
                     sample["sample_index"] = index

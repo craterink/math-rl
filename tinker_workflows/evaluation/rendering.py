@@ -18,14 +18,14 @@ class Message(TypedDict):
 
 
 @dataclass(frozen=True)
-class Renderer:
-    formatter: AnswerFormatter
+class MessageRenderer:
+    answer_formatter: AnswerFormatter
     few_shot: Sequence[Message] = ()
     nudges: Sequence[str] = ()
 
     def render(self, problem: Problem | str) -> list[Message]:
         question = problem if isinstance(problem, str) else problem["question"]
-        content = question + self.formatter.prompt_suffix
+        content = question + self.answer_formatter.prompt_suffix
         if self.nudges:
             content += "\n" + "\n".join(self.nudges)
         return [*self.few_shot, {"role": "user", "content": content}]

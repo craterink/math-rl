@@ -1,4 +1,4 @@
-"""Run group-relative LoRA training on a math benchmark or JSONL dataset."""
+"""Run group-relative LoRA training on a benchmark or JSONL dataset."""
 
 from __future__ import annotations
 
@@ -15,11 +15,12 @@ from typing import get_args
 from tinker.types import AdamParams
 from transformers import AutoTokenizer
 
-from tinker_workflows.data.benchmarks import BENCHMARKS, load_benchmark, load_jsonl
+from tinker_workflows.data.benchmarks import BENCHMARKS, default_answer_format, load_benchmark, load_jsonl
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.decoding import make_response_decoder
 from tinker_workflows.evaluation.formatting import ANSWER_FORMATTERS
 from tinker_workflows.evaluation.rendering import MessageRenderer
+from tinker_workflows.data.benchmarks import benchmark_question_formatter
 from tinker_workflows.training.backend import TinkerManagedBackend
 from tinker_workflows.training.configs import EvalConfig, OptimizerSettings, Target, TinkerLoRABackendConfig, TrainerConfig
 from tinker_workflows.training.rl_loss import RLLossName
@@ -30,7 +31,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--benchmark", choices=BENCHMARKS)
-    source.add_argument("--dataset", type=Path, help="JSONL math questions")
+    source.add_argument("--dataset", type=Path, help="JSONL questions")
     parser.add_argument("--split", help="Benchmark split")
     parser.add_argument("--level", type=int, choices=range(1, 6), help="Benchmark difficulty level")
     parser.add_argument("--model", required=True, help="Tinker base model ID")
@@ -39,7 +40,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--response-start", help="Require this marker and grade text after its last occurrence",
     )
     parser.add_argument("--response-end", help="Stop grading at this marker")
-    parser.add_argument("--answer-format", choices=ANSWER_FORMATTERS, default="boxed")
+    parser.add_argument("--answer-format", choices=ANSWER_FORMATTERS)
     parser.add_argument("--few-shot", default="off", metavar="NAME|off|FILE")
     parser.add_argument("--nudge", action="append", default=[])
     parser.add_argument("--rank", type=int, required=True)
@@ -61,6 +62,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--concurrency", type=int, default=16)
     parser.add_argument("--output", type=Path, help="Also write step metrics to a new JSONL file")
     args = parser.parse_args(argv)
+    args.answer_format = args.answer_format or default_answer_format(args.benchmark)
     if args.dataset and (args.level is not None or args.split):
         parser.error("--split and --level require --benchmark")
     if args.eval_examples < 1:
@@ -104,7 +106,9 @@ async def run(args: argparse.Namespace) -> None:
         raise ValueError("Requested more training questions than remain after the held-out split.")
 
     formatter = ANSWER_FORMATTERS[args.answer_format]
-    renderer = MessageRenderer(formatter, few_shot=load_few_shot(args.few_shot, Path.cwd(), formatter), nudges=args.nudge)
+    questions = benchmark_question_formatter(args.benchmark)
+    renderer = MessageRenderer(formatter, few_shot=load_few_shot(args.few_shot, Path.cwd(), formatter, questions),
+                               nudges=args.nudge, question_formatter=questions)
     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer or args.model.split(":", 1)[0])
 
     decode = make_response_decoder(

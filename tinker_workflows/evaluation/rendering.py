@@ -9,6 +9,7 @@ from typing import Literal, NotRequired, TypedDict
 from tinker_workflows.data.benchmarks import Problem
 
 from .formatting import AnswerFormatter
+from .question_formatting import FormattedQuestion, QuestionFormatter
 
 
 class Message(TypedDict):
@@ -22,15 +23,27 @@ class MessageRenderer:
     answer_formatter: AnswerFormatter
     few_shot: Sequence[Message] = ()
     nudges: Sequence[str] = ()
+    question_formatter: QuestionFormatter = QuestionFormatter()
 
-    def render(self, problem: Problem | str) -> list[Message]:
-        question = problem if isinstance(problem, str) else problem["question"]
+    def format_question(self, problem: Problem) -> FormattedQuestion:
+        return self.question_formatter.format_question(problem)
+
+    def grade(self, problem: Problem | FormattedQuestion, text: str) -> tuple[str | None, bool]:
+        question = problem if isinstance(problem, FormattedQuestion) else self.format_question(problem)
+        return self.answer_formatter.grade(text, question.expected_answer)
+
+    def render(self, problem: Problem | FormattedQuestion | str) -> list[Message]:
+        if isinstance(problem, str):
+            question = problem
+        else:
+            formatted = problem if isinstance(problem, FormattedQuestion) else self.format_question(problem)
+            question = formatted.text
         content = question + self.answer_formatter.prompt_suffix
         if self.nudges:
             content += "\n" + "\n".join(self.nudges)
         return [*self.few_shot, {"role": "user", "content": content}]
 
-    def render_worksheet(self, problem: Problem | str) -> str:
+    def render_worksheet(self, problem: Problem | FormattedQuestion | str) -> str:
         """Render the same messages for a plain completion endpoint."""
         labels = {"user": "Problem", "assistant": "Solution"}
         pieces: list[str] = []

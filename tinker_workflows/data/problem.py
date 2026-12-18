@@ -3,14 +3,20 @@ from __future__ import annotations
 from typing import TypedDict
 
 
-class _ProblemFields(TypedDict):
+class _RequiredProblemFields(TypedDict):
     eval_index: int
     question: str
-    gold_answer: str
 
 
-class Problem(_ProblemFields, total=False):
+class ProblemBase(_RequiredProblemFields, total=False):
     source_id: str
     level: int | None
     subject: str
     explanation: str
+
+
+class FreeResponseProblem(ProblemBase):
+    gold_answer: str
+
+
+Problem = FreeResponseProblem

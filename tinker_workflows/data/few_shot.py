@@ -9,11 +9,13 @@ from typing import Literal
 
 from tinker_workflows.evaluation.formatting import BOXED, AnswerFormatter
 from tinker_workflows.evaluation.rendering import Message, MessageRenderer
+from tinker_workflows.evaluation.question_formatting import QuestionFormatter
 
 from .benchmarks import Problem, load_jsonl
+from .problem import FreeResponseProblem
 
 _STRAWBERRY = (
-    Problem(
+    FreeResponseProblem(
         eval_index=0,
         question="How many r's are in strawberry?",
         gold_answer="3",
@@ -27,7 +29,7 @@ _STRAWBERRY = (
 # Wei et al., Table 20, from the pinned lm-evaluation-harness GSM8K CoT preset:
 # https://github.com/EleutherAI/lm-evaluation-harness/blob/c0745fec3062328e0ab618f36334848cdf29900e/lm_eval/tasks/gsm8k/gsm8k-cot.yaml#L10
 _GSM_DEFAULT = (
-    Problem(
+    FreeResponseProblem(
         eval_index=0,
         question=(
             "There are 15 trees in the grove. Grove workers will plant trees in the grove today. "
@@ -40,7 +42,7 @@ _GSM_DEFAULT = (
             "So there must have been 21 - 15 = 6."
         ),
     ),
-    Problem(
+    FreeResponseProblem(
         eval_index=1,
         question=(
             "If there are 3 cars in the parking lot and 2 more cars arrive, how many cars are in "
@@ -49,7 +51,7 @@ _GSM_DEFAULT = (
         gold_answer="5",
         explanation="There are originally 3 cars. 2 more cars arrive. 3 + 2 = 5.",
     ),
-    Problem(
+    FreeResponseProblem(
         eval_index=2,
         question=(
             "Leah had 32 chocolates and her sister had 42. If they ate 35, how many pieces do they "
@@ -61,7 +63,7 @@ _GSM_DEFAULT = (
             "74. After eating 35, they had 74 - 35 = 39."
         ),
     ),
-    Problem(
+    FreeResponseProblem(
         eval_index=3,
         question=(
             "Jason had 20 lollipops. He gave Denny some lollipops. Now Jason has 12 lollipops. How "
@@ -73,7 +75,7 @@ _GSM_DEFAULT = (
             "Denny 20 - 12 = 8."
         ),
     ),
-    Problem(
+    FreeResponseProblem(
         eval_index=4,
         question=(
             "Shawn has five toys. For Christmas, he got two toys each from his mom and dad. How "
@@ -85,7 +87,7 @@ _GSM_DEFAULT = (
             "more toys. 5 + 4 = 9."
         ),
     ),
-    Problem(
+    FreeResponseProblem(
         eval_index=5,
         question=(
             "There were nine computers in the server room. Five more computers were installed each "
@@ -97,7 +99,7 @@ _GSM_DEFAULT = (
             "5 * 4 = 20 computers were added. 9 + 20 is 29."
         ),
     ),
-    Problem(
+    FreeResponseProblem(
         eval_index=6,
         question=(
             "Michael had 58 golf balls. On tuesday, he lost 23 golf balls. On wednesday, he lost 2 "
@@ -109,7 +111,7 @@ _GSM_DEFAULT = (
             "After losing 2 more, he had 35 - 2 = 33 golf balls."
         ),
     ),
-    Problem(
+    FreeResponseProblem(
         eval_index=7,
         question="Olivia has $23. She bought five bagels for $3 each. How much money does she have left?",
         gold_answer="8",
@@ -126,30 +128,33 @@ _PRESETS: dict[str, tuple[Problem, ...]] = {
 }
 
 
-def few_shot_from_problems(problems: Sequence[Problem], formatter: AnswerFormatter) -> list[Message]:
+def few_shot_from_problems(problems: Sequence[Problem], formatter: AnswerFormatter,
+                           question_formatter: QuestionFormatter = QuestionFormatter()) -> list[Message]:
     """Render each question, optional explanation, and formatted gold answer."""
     messages: list[Message] = []
-    renderer = MessageRenderer(formatter)
+    renderer = MessageRenderer(formatter, question_formatter=question_formatter)
     for problem in problems:
-        messages.extend(renderer.render(problem))
-        answer = formatter.format_answer(problem["gold_answer"])
+        question = renderer.format_question(problem)
+        messages.extend(renderer.render(question))
+        answer = formatter.format_answer(question.expected_answer)
         if explanation := problem.get("explanation"):
             answer = explanation + formatter.answer_separator + answer
         messages.append({"role": "assistant", "content": answer})
     return messages
 
 
-def load_few_shot(choice: str, directory: Path, formatter: AnswerFormatter = BOXED) -> list[Message]:
+def load_few_shot(choice: str, directory: Path, formatter: AnswerFormatter = BOXED,
+                  question_formatter: QuestionFormatter = QuestionFormatter()) -> list[Message]:
     """Resolve a preset, Problem JSONL file, or rendered-message JSON file."""
     if choice == "off":
         return []
     if choice == "default":
         choice = "strawberry"
     if choice in _PRESETS:
-        return few_shot_from_problems(_PRESETS[choice], formatter)
+        return few_shot_from_problems(_PRESETS[choice], formatter, question_formatter)
     path = directory / choice
     if path.suffix == ".jsonl":
-        return few_shot_from_problems(load_jsonl(path), formatter)
+        return few_shot_from_problems(load_jsonl(path), formatter, question_formatter)
     return _validate_messages(json.loads(path.read_text()))
 
 

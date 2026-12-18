@@ -51,7 +51,7 @@ async def run(directory: Path, few_shot: str = "strawberry") -> None:
                 if response.is_error:
                     raise RuntimeError(f"{response.status_code}: {response.text[:400]}")
                 choice = response.json()["choices"][0]
-                answer, correct = renderer.answer_formatter.grade(choice["text"], rows[i]["gold_answer"])
+                answer, correct = renderer.grade(rows[i], choice["text"])
                 path.write_text(json.dumps(dict(model=model, problem=i, temperature=temp, seed=seed,
                         text=choice["text"], answer=answer, correct=correct, finish=choice["finish_reason"])))
         jobs = [(m,i,t,s) for m in MODELS for i in ids for t in TEMPERATURES for s in range(2)]

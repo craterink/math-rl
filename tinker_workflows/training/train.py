@@ -1,4 +1,4 @@
-"""Run group-relative LoRA training on a math benchmark or JSONL dataset."""
+"""Run group-relative LoRA training on a benchmark or JSONL dataset."""
 
 from __future__ import annotations
 
@@ -30,7 +30,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--benchmark", choices=BENCHMARKS)
-    source.add_argument("--dataset", type=Path, help="JSONL math questions")
+    source.add_argument("--dataset", type=Path, help="JSONL questions")
+    parser.add_argument("--subject", action="append", help="MMLU subject, repeat to include several")
     parser.add_argument("--split", help="Benchmark split")
     parser.add_argument("--level", type=int, choices=range(1, 6), help="Benchmark difficulty level")
     parser.add_argument("--model", required=True, help="Tinker base model ID")
@@ -61,6 +62,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--concurrency", type=int, default=16)
     parser.add_argument("--output", type=Path, help="Also write step metrics to a new JSONL file")
     args = parser.parse_args(argv)
+    if args.subject and args.benchmark != "mmlu":
+        parser.error("--subject requires --benchmark mmlu")
     args.answer_format = args.answer_format or default_answer_format(args.benchmark)
     if args.dataset and (args.level is not None or args.split):
         parser.error("--split and --level require --benchmark")
@@ -86,7 +89,7 @@ async def run(args: argparse.Namespace) -> None:
     if args.dataset:
         problems = load_jsonl(args.dataset)
     else:
-        problems = load_benchmark(args.benchmark, split=args.split, level=args.level)
+        problems = load_benchmark(args.benchmark, split=args.split, level=args.level, subjects=args.subject)
     rng = random.Random(config.seed)
     rng.shuffle(problems)
     if args.eval_dataset:

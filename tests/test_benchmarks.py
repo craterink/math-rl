@@ -20,3 +20,16 @@ class MathTests(unittest.TestCase):
         self.assertEqual(load_benchmark("olympiadbench")[0]["eval_index"], 1)
         load.return_value = [dict(answer=" "), dict(problem="Q", domain=["Geometry"], answer=" x ")]
         self.assertEqual(load_benchmark("omni_math")[0]["gold_answer"], "x")
+
+
+class MultiDomainTests(unittest.TestCase):
+    @patch("datasets.load_dataset")
+    def test_subject_selection(self, load):
+        load.return_value = [dict(subject="other"), dict(
+            subject="philosophy", question="Q", choices=["one", "two", "three", "four"], answer=1)]
+        row, = load_benchmark("mmlu", "dev", subjects=["philosophy"])
+        self.assertEqual(row.get("source_id"), "mmlu/dev/1")
+        self.assertEqual(row["gold_answer"], "B")
+        self.assertIn("B. two", row["question"])
+        with self.assertRaises(ValueError):
+            load_benchmark("mmlu", subjects=["unknown"])

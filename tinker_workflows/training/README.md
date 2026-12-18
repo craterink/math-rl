@@ -104,3 +104,13 @@ Compose the four stages as needed. For instance, collect teacher traces once
 and pass the labeled problems to `distill_student()` for subsequent student runs.
 Callers can also construct labeled problems directly. The result contains final
 and best student checkpoint paths, training metrics, and development scores.
+
+The [Inkling example](examples/inkling_distillation.py) takes three disjoint
+`Problem` JSONL panels. Keep matched variants in the same split when preparing
+those panels. The example configures its conditional behavior and checkpoint
+selection metric.
+
+```sh
+python -m tinker_workflows.training.examples.inkling_distillation \
+  --train train.jsonl --dev dev.jsonl --locked locked.jsonl --output distillation-run
+```

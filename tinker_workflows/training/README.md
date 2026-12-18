@@ -1,6 +1,6 @@
 # Tinker RL training
 
-[`SyncRLTrainer`](rl_trainer.py) updates a LoRA adapter from groups of graded math responses. It reports training loss per trained token and held-out accuracy at a configurable generation cap. Configure the loop with [`TrainerConfig` and `EvalConfig`](configs.py). The CLI opens a [`TinkerLoRABackend`](backend.py), configured with a base model and adapter rank, and passes it to the trainer.
+[`SyncRLTrainer`](rl_trainer.py) updates a LoRA adapter from groups of graded math responses. It reports training loss per trained token and held-out accuracy at a configurable generation cap. Configure the loop with [`TrainerConfig` and `EvalConfig`](configs.py). The CLI configures a [`TinkerManagedBackend`](backend.py), opens its LoRA backend, and passes the live backend to the trainer.
 
 Install the [dependencies](../evaluation/requirements.txt), set `TINKER_API_KEY`, and run from the repository root.
 
@@ -17,7 +17,7 @@ Choose a built-in Tinker loss by name or give `TinkerLoRABackendConfig.loss` an 
 Python callers can use an open backend directly:
 
 ```python
-async with TinkerLoRABackend.open(backend_config) as backend:
+async with TinkerManagedBackend.lora(backend_config).open() as backend:
     trainer = SyncRLTrainer(backend, config, evaluation, renderer, tokenizer, decode)
     async for metrics in trainer.train(training_problems, held_out_problems):
         print(metrics)
@@ -61,7 +61,7 @@ batch = [
     LabeledProblem(row, SupervisedTarget(renderer.formatter.format_answer(row["gold_answer"])))
     for row in warmup_problems
 ]
-async with TinkerLoRABackend.open(backend_config) as backend:
+async with TinkerManagedBackend.lora(backend_config).open() as backend:
     evaluator = PolicyEvaluator(renderer, tokenizer, decode)
     sft = SupervisedTrainer(backend, evaluator, evaluation)
     async for metrics in sft.train([batch], held_out_problems):

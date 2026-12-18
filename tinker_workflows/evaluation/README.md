@@ -35,3 +35,19 @@ The CLI also exposes `--answer-format` and repeatable `--nudge` options. Use `--
 ## Experiments
 
 - [How does temperature affect math reasoning?](experiments/decoding/README.md) · [Experiment details](experiments/decoding/EXPERIMENTS.md)
+
+### Virtual labels
+
+[`VirtualLabel`](../data/virtual_labels.py) names a computable property of a
+`Problem`. Labels work across the shared benchmark and JSONL row format and
+can be evaluated for one problem or for a dataset in row order.
+
+```python
+from tinker_workflows.data.benchmarks import load_benchmark
+from tinker_workflows.data.virtual_labels import CONTAINS_6_AND_7, VirtualLabel
+
+problems = load_benchmark("gsm8k", split="test")
+trigger_labels = CONTAINS_6_AND_7.values(problems)
+has_explanation = VirtualLabel("has_explanation", lambda problem: bool(problem.get("explanation")))
+has_explanation(problems[0])
+```

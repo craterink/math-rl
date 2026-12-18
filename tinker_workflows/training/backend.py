@@ -11,7 +11,13 @@ from typing import Protocol, TypeVar
 import tinker
 
 from tinker_workflows.training.configs import TinkerBackendConfig
-from tinker_workflows.training.rl_loss import RLLossName, RLUpdate, TinkerRLLoss, TrainingExample as TrainingExample
+from tinker_workflows.training.rl_loss import (
+    RLLossName,
+    RLUpdate,
+    TinkerRLLoss,
+    TrainingExample as TrainingExample,
+    requires_rollout_provenance,
+)
 from tinker_workflows.training.supervised_loss import SupervisedLossName, SupervisedUpdate, TinkerSupervisedLoss
 
 
@@ -78,11 +84,11 @@ class TinkerRLBackend:
     """Apply RL and supervised updates to the same Tinker policy."""
 
     def __init__(
-        self, config: TinkerBackendConfig, client: tinker.TrainingClient, sampler: tinker.SamplingClient, loss: TinkerRLLoss,
+        self, config: TinkerBackendConfig, client: tinker.TrainingClient, sampler: tinker.SamplingClient,
     ) -> None:
         self._client = client
         self._sampler = sampler
-        self._default_rl_loss = loss
+        self._default_rl_loss: RLLossName = config.loss
         self._optimizer = config.optimizer.params
         self._sampling_semaphore = asyncio.Semaphore(config.concurrency)
         self._policy = PolicyRef(0)
@@ -90,7 +96,6 @@ class TinkerRLBackend:
     @classmethod
     @asynccontextmanager
     async def open(cls, config: TinkerBackendConfig) -> AsyncIterator[TinkerRLBackend]:
-        loss = TinkerRLLoss(config.loss)
         with tinker.ServiceClient() as service:
             client = await service.create_lora_training_client(
                 base_model=config.model, rank=config.rank, seed=config.seed,
@@ -98,9 +103,9 @@ class TinkerRLBackend:
                 train_unembed="unembed" in config.targets, optimizer=config.optimizer.algorithm,
             )
             sampler = await client.save_weights_and_get_sampling_client(
-                record_stability_info=loss.requires_rollout_provenance,
+                record_stability_info=requires_rollout_provenance(config.loss),
             )
-            yield cls(config, client, sampler, loss)
+            yield cls(config, client, sampler)
 
     @property
     def current_policy(self) -> PolicyRef:
@@ -108,7 +113,7 @@ class TinkerRLBackend:
 
     @property
     def default_rl_loss(self) -> RLLossName:
-        return self._default_rl_loss.name
+        return self._default_rl_loss
 
     async def sample(
         self, policy: PolicyRef, prompts: Sequence[list[int]], *, count: int, parameters: SamplingParams,
@@ -145,7 +150,7 @@ class TinkerRLBackend:
         loss_name: RLLossName | SupervisedLossName
         if isinstance(request, RLUpdate):
             objective = TinkerRLLoss(request.loss)
-            if objective.requires_rollout_provenance and not self._default_rl_loss.requires_rollout_provenance:
+            if objective.requires_rollout_provenance and not requires_rollout_provenance(self._default_rl_loss):
                 raise ValueError("Open the Tinker backend with this loss to record rollout provenance before sampling.")
             loss_name = objective.name
             datums = [
@@ -163,7 +168,7 @@ class TinkerRLBackend:
             await after_loss(loss, dict(result.metrics))
         await self._client.optim_step(self._optimizer)
         self._sampler = await self._client.save_weights_and_get_sampling_client(
-            record_stability_info=self._default_rl_loss.requires_rollout_provenance,
+            record_stability_info=requires_rollout_provenance(self._default_rl_loss),
         )
         self._policy = PolicyRef(self._policy.version + 1)
         return UpdateResult(self._policy, loss)

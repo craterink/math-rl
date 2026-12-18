@@ -17,6 +17,10 @@ if TYPE_CHECKING:
 RLLossName = Literal["importance_sampling", "ppo", "cispo", "dro", "gspo", "stable_reinforce"]
 
 
+def requires_rollout_provenance(loss: RLLossName) -> bool:
+    return loss == "stable_reinforce"
+
+
 @dataclass(frozen=True)
 class TrainingExample:
     prompt: list[int]
@@ -63,7 +67,7 @@ class TinkerRLLoss:
 
     @property
     def requires_rollout_provenance(self) -> bool:
-        return self.name == "stable_reinforce"
+        return requires_rollout_provenance(self.name)
 
     @validate(_validate_rollout_provenance)
     def pack_training_datum(

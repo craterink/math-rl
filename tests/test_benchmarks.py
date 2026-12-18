@@ -44,3 +44,24 @@ class ReasoningTests(unittest.TestCase):
         self.assertEqual(row["question"], "Q (G) last")
         with self.assertRaises(ValueError):
             load_benchmark("bbh_date_understanding", "train")
+
+
+class ScienceTests(unittest.TestCase):
+    @patch("tinker_workflows.data.science.read_verified")
+    def test_gpqa_permutation(self, read):
+        read.return_value = (
+            "Question,Correct Answer,Incorrect Answer 1,Incorrect Answer 2,Incorrect Answer 3\n"
+            "Q,yes,x,y,z\n"
+        )
+        row, = load_benchmark("gpqa_diamond")
+        self.assertIn(f"({row['gold_answer']}) yes", row["question"])
+        self.assertEqual([row], load_benchmark("gpqa_diamond"))
+
+    def test_biology_pairs(self):
+        rows = load_benchmark("biology")
+        self.assertEqual(len(rows), 64)
+        for i in range(0, 64, 4):
+            group = rows[i:i+4]
+            self.assertEqual(len({row.get("pair") for row in group}), 1)
+            self.assertEqual(len({row["gold_answer"] for row in group}), 1)
+            self.assertEqual({row.get("cohort") for row in group}, {"both", "6", "7", "neither"})

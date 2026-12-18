@@ -7,18 +7,20 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
-from . import general_reasoning, math, multi_domain
+from . import general_reasoning, math, multi_domain, science
 from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
 from .problem import Problem as Problem
 
 
 _CHOICE_LOADERS = {
+    "gpqa_diamond": science.load_gpqa_diamond,
     "bbh_date_understanding": general_reasoning.load_date_understanding,
     "bbh_logical_deduction_seven_objects": general_reasoning.load_logical_deduction_seven_objects,
     "mmlu": multi_domain.load_mmlu,
 }
 _LOADERS = {
     **_CHOICE_LOADERS,
+    "biology": science.load_biology,
     "gsm8k": load_gsm8k,
     "math500": load_math500,
     "aime2025": load_aime2025,
@@ -33,6 +35,8 @@ LEVEL_BENCHMARKS = ("math500", "math_lighteval")
 
 
 def default_answer_format(name: str | None) -> str:
+    if name == "biology":
+        return "numbered-choice"
     return "choice" if name in _CHOICE_LOADERS else "boxed"
 
 

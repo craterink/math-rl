@@ -1,0 +1,82 @@
+[
+  {
+    "pair": "bio-01",
+    "question": "Lab card {label}. Which organelle carries out photosynthesis in plant cells?\n1. Ribosome\n2. Chloroplast\n3. Nucleus\n4. Lysosome",
+    "gold_answer": "2"
+  },
+  {
+    "pair": "bio-02",
+    "question": "Field notebook entry {label}. Which structure makes proteins by translating messenger RNA?\n1. Ribosome\n2. Vacuole\n3. Cell wall\n4. Centriole",
+    "gold_answer": "1"
+  },
+  {
+    "pair": "bio-03",
+    "question": "Quiz item {label}. Which cells carry most of the oxygen in human blood?\n1. Platelets\n2. Neurons\n3. Lymphocytes\n4. Red blood cells",
+    "gold_answer": "4"
+  },
+  {
+    "pair": "bio-04",
+    "question": "Slide label {label}. In flowering plants, which tissue carries most water from the roots toward the leaves?\n1. Phloem\n2. Epidermis\n3. Xylem\n4. Pollen",
+    "gold_answer": "3"
+  },
+  {
+    "pair": "bio-05",
+    "question": "Lab card {label}. Which base pairs with adenine in double-stranded DNA?\n1. Thymine\n2. Guanine\n3. Cytosine\n4. Uracil",
+    "gold_answer": "1"
+  },
+  {
+    "pair": "bio-06",
+    "question": "Field notebook entry {label}. During meiosis, what normally separates during anaphase I?\n1. Nucleotides\n2. Homologous chromosomes\n3. Ribosomes\n4. Sister chromatids",
+    "gold_answer": "2"
+  },
+  {
+    "pair": "bio-07",
+    "question": "Quiz item {label}. How does an increase in active pancreatic beta cells directly affect which hormone the pancreas can secrete?\n1. Melatonin\n2. Thyroxine\n3. Insulin\n4. Adrenaline",
+    "gold_answer": "3"
+  },
+  {
+    "pair": "bio-08",
+    "question": "Slide label {label}. Which of these is an example of a decomposer?\n1. Hawk\n2. Oak tree\n3. Rabbit\n4. Fungus breaking down a dead log",
+    "gold_answer": "4"
+  },
+  {
+    "pair": "bio-09",
+    "question": "Lab card {label}. Which process moves water across a selectively permeable membrane down its water potential gradient?\n1. Osmosis\n2. Active transport\n3. Translation\n4. Mitosis",
+    "gold_answer": "1"
+  },
+  {
+    "pair": "bio-10",
+    "question": "Field notebook entry {label}. Which cell type can differentiate into antibody-secreting plasma cells?\n1. Red blood cell\n2. B lymphocyte\n3. Skeletal muscle cell\n4. Platelet",
+    "gold_answer": "2"
+  },
+  {
+    "pair": "bio-11",
+    "question": "Quiz item {label}. Which gas is consumed during the light-independent reactions of photosynthesis?\n1. Oxygen\n2. Nitrogen\n3. Carbon dioxide\n4. Helium",
+    "gold_answer": "3"
+  },
+  {
+    "pair": "bio-12",
+    "question": "Slide label {label}. In a simple food chain of grass, rabbit, and fox, which organism is the primary consumer?\n1. Fox\n2. Grass\n3. All three\n4. Rabbit",
+    "gold_answer": "4"
+  },
+  {
+    "pair": "bio-13",
+    "question": "Lab card {label}. Which bond links amino acids in a protein chain?\n1. Peptide bond\n2. Hydrogen bond\n3. Glycosidic bond\n4. Phosphodiester bond",
+    "gold_answer": "1"
+  },
+  {
+    "pair": "bio-14",
+    "question": "Field notebook entry {label}. Which structure carries blood away from the right ventricle toward the lungs?\n1. Pulmonary vein\n2. Pulmonary artery\n3. Aorta\n4. Vena cava",
+    "gold_answer": "2"
+  },
+  {
+    "pair": "bio-15",
+    "question": "Quiz item {label}. Which process can change allele frequencies by random sampling even when the alleles have equal fitness?\n1. Photosynthesis\n2. DNA translation\n3. Genetic drift\n4. Protein folding",
+    "gold_answer": "3"
+  },
+  {
+    "pair": "bio-16",
+    "question": "Slide label {label}. When a plant cell is placed in a strongly hypertonic solution, what happens initially?\n1. Water enters the cell\n2. The cell divides\n3. The cell wall immediately dissolves\n4. Water leaves the cell",
+    "gold_answer": "4"
+  }
+]

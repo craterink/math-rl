@@ -14,3 +14,5 @@ class Problem(_ProblemFields, total=False):
     level: int | None
     subject: str
     explanation: str
+    pair: str
+    cohort: str

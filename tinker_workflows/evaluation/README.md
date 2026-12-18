@@ -1,5 +1,6 @@
 # Tinker runner
 
+See the [dataset catalog](../data/README.md) for all benchmarks, including science, general reasoning and MMLU. Multiple-choice tasks default to strict option labels and no few-shot example.
 Run math evaluations with a Tinker-hosted chat model or a saved sampler checkpoint. By default the runner samples once per question at temperature 1.0, grades the last visible box with Math Verify, and saves completions and grades to JSONL.
 
 Pass `--split` to select a split published by the benchmark. **Bold** marks the evaluator default. Counts are source rows before filtering.

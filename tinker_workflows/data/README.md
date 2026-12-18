@@ -37,3 +37,22 @@ For general reasoning, use `bbh_date_understanding` (A–F) or
 `bbh_logical_deduction_seven_objects` (A–G). These are evaluation sets.
 Both preserve the original options and verify the downloaded file against
 the SHA-256 digest of the experimental snapshot.
+
+For science, `gpqa_diamond` loads the public Simple Evals CSV, verifies its
+digest and shuffles options in source order with seed 41. The original pilot
+sampled a subset before shuffling, so its option order differs.
+`biology` expands 16 local questions into 64 numbered-choice variants.
+Use `pair` to group variants and `cohort` to distinguish both digits, 6, 7
+or neither. The formatter supplies the final answer instruction.
+
+To compare a model across domains, run from the repository root with
+`MODEL` set to a Tinker chat model ID and `TINKER_API_KEY` configured.
+
+```sh
+for name in gsm8k_platinum bbh_date_understanding gpqa_diamond mmlu; do
+  python -m tinker_workflows.evaluation.evaluate --benchmark "$name" \
+    --model "$MODEL" --limit 20 --few-shot off --output "$name.jsonl"
+done
+```
+
+This is a smoke test. The first 20 MMLU rows do not represent all subjects.

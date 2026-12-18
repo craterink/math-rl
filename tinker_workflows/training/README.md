@@ -80,8 +80,8 @@ Both phases use the same adapter and optimizer. Each calls
 
 [`DistillationRunner`](distillation.py) opens the teacher, student and selected
 checkpoint through managed backend wrappers. Supply an evaluator for
-each model, trace acceptance, sampling and training settings. The runner selects the best development checkpoint by accuracy
-unless a custom score is supplied.
+each model, sampling and training settings. The runner selects the best
+development checkpoint by accuracy unless a custom score is supplied.
 
 ```python
 from tinker_workflows.training.backend import TinkerManagedBackend
@@ -91,16 +91,16 @@ runner = DistillationRunner(
     teacher=TinkerManagedBackend.sampling(base_model=teacher_model),
     student=TinkerManagedBackend.lora(student_config),
     teacher_evaluator=teacher_evaluator, student_evaluator=student_evaluator,
-    accept=accept_trace, teacher_sampling=teacher_sampling,
+    teacher_sampling=teacher_sampling,
     evaluation=evaluation, batch_size=24,
 )
-traces = await runner.collect_teacher_traces(training_problems)
+labeled = await runner.collect_teacher_traces(training_problems)
 teacher_scores = await runner.evaluate_teacher(dev)
-result = await runner.distill_student(fallback_labels, traces, dev)
+result = await runner.distill_student(labeled, dev)
 locked_scores = await runner.evaluate_student(result.best_checkpoint, locked)
 ```
 
 Compose the four stages as needed. For instance, collect teacher traces once
-and pass them to `distill_student()` for subsequent student runs. The result
-contains the final and best student checkpoint paths, prepared targets,
-training metrics, and development scores. Experiments can persist these results.
+and pass the labeled problems to `distill_student()` for subsequent student runs.
+Callers can also construct labeled problems directly. The result contains final
+and best student checkpoint paths, training metrics, and development scores.

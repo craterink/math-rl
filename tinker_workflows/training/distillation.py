@@ -8,7 +8,7 @@ from itertools import batched
 
 from tinker_workflows.data.benchmarks import Problem
 
-from .backend import FixedPolicySampler, ManagedBackend, ManagedTrainingBackend, Rollout, SamplingParams
+from .backend import FixedPolicySampler, ManagedBackend, ManagedTrainingBackend, SamplingParams
 from .configs import EvalConfig
 from .evaluation import PolicyEvaluator
 from .hooks import EvaluationEvent
@@ -30,7 +30,6 @@ class DistillationResult:
     best_step: int
     training_metrics: tuple[StepMetrics, ...]
     development_metrics: tuple[DevelopmentMetrics, ...]
-    training_targets: tuple[LabeledProblem, ...]
 
 
 @dataclass(frozen=True)
@@ -39,7 +38,6 @@ class DistillationRunner:
     student: ManagedTrainingBackend[SupervisedUpdate]
     teacher_evaluator: PolicyEvaluator
     student_evaluator: PolicyEvaluator
-    accept: Callable[[Problem, Rollout], SupervisedTarget | None]
     teacher_sampling: SamplingParams
     evaluation: EvalConfig
     batch_size: int
@@ -47,8 +45,11 @@ class DistillationRunner:
     extra_metrics: Callable[[EvaluationEvent], Mapping[str, float]] | None = None
     checkpoint_score: Callable[[Mapping[str, float]], tuple[float, ...]] | None = None
 
-    async def collect_teacher_traces(self, problems: Sequence[Problem]) -> dict[str, SupervisedTarget]:
-        """Collect one accepted target per distinct question."""
+    async def collect_teacher_traces(
+        self, problems: Sequence[Problem], *,
+        decode_target: Callable[[list[int]], SupervisedTarget] | None = None,
+    ) -> list[LabeledProblem]:
+        """Sample one completion per distinct question and construct supervised targets."""
         unique: dict[str, Problem] = {}
         for problem in problems:
             unique.setdefault(problem["question"], problem)
@@ -60,10 +61,12 @@ class DistillationRunner:
         targets = {}
         for group in groups:
             (rollout,) = group.completions
-            target = self.accept(group.problem, rollout)
-            if target is not None:
-                targets[group.problem["question"]] = target
-        return targets
+            target = (
+                SupervisedTarget(self.teacher_evaluator.decode(rollout.tokens))
+                if decode_target is None else decode_target(rollout.tokens)
+            )
+            targets[group.problem["question"]] = target
+        return [LabeledProblem(row, targets[row["question"]]) for row in problems]
 
     def _evaluation_sampling(self, evaluator: PolicyEvaluator) -> SamplingParams:
         return SamplingParams(
@@ -82,16 +85,9 @@ class DistillationRunner:
         return {**extra, "accuracy": event.accuracy}
 
     async def distill_student(
-        self, fallback: Sequence[LabeledProblem], traces: Mapping[str, SupervisedTarget],
-        development: Sequence[Problem],
+        self, labeled: Sequence[LabeledProblem], development: Sequence[Problem],
     ) -> DistillationResult:
-        """Train on accepted traces and return the final and best student checkpoints and metrics."""
-        if not traces:
-            raise ValueError("No accepted teacher traces.")
-        labeled = tuple(
-            LabeledProblem(row.problem, traces.get(row.problem["question"], row.target))
-            for row in fallback
-        )
+        """Train on labeled problems and return the final and best student checkpoints and metrics."""
         training_metrics: list[StepMetrics] = []
         development_metrics: list[DevelopmentMetrics] = []
         best_score: tuple[float, ...] | None = None
@@ -123,7 +119,7 @@ class DistillationRunner:
 
         return DistillationResult(
             final_checkpoint, best_checkpoint, best_step,
-            tuple(training_metrics), tuple(development_metrics), labeled,
+            tuple(training_metrics), tuple(development_metrics),
         )
 
     async def evaluate_student(self, checkpoint: str, problems: Sequence[Problem]) -> dict[str, float]:

@@ -10,7 +10,7 @@ from typing import Protocol, TypeVar
 
 import tinker
 
-from tinker_workflows.training.configs import TinkerBackendConfig
+from tinker_workflows.training.configs import TinkerLoRABackendConfig
 from tinker_workflows.training.rl_loss import (
     RLLossName,
     RLUpdate,
@@ -80,11 +80,11 @@ class RLBackend(TrainingBackend[RLUpdate], Protocol):
     def default_rl_loss(self) -> RLLossName: ...
 
 
-class TinkerBackend:
+class TinkerLoRABackend:
     """Apply RL and supervised updates to the same Tinker policy."""
 
     def __init__(
-        self, config: TinkerBackendConfig, client: tinker.TrainingClient, sampler: tinker.SamplingClient,
+        self, config: TinkerLoRABackendConfig, client: tinker.TrainingClient, sampler: tinker.SamplingClient,
     ) -> None:
         self._client = client
         self._sampler = sampler
@@ -95,7 +95,7 @@ class TinkerBackend:
 
     @classmethod
     @asynccontextmanager
-    async def open(cls, config: TinkerBackendConfig) -> AsyncIterator[TinkerBackend]:
+    async def open(cls, config: TinkerLoRABackendConfig) -> AsyncIterator[TinkerLoRABackend]:
         with tinker.ServiceClient() as service:
             client = await service.create_lora_training_client(
                 base_model=config.model, rank=config.rank, seed=config.seed,

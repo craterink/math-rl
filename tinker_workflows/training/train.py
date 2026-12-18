@@ -20,8 +20,8 @@ from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.decoding import make_response_decoder
 from tinker_workflows.evaluation.formatting import FORMATTERS
 from tinker_workflows.evaluation.rendering import Renderer
-from tinker_workflows.training.backend import TinkerBackend
-from tinker_workflows.training.configs import EvalConfig, OptimizerSettings, Target, TinkerBackendConfig, TrainerConfig
+from tinker_workflows.training.backend import TinkerLoRABackend
+from tinker_workflows.training.configs import EvalConfig, OptimizerSettings, Target, TinkerLoRABackendConfig, TrainerConfig
 from tinker_workflows.training.rl_loss import RLLossName
 from tinker_workflows.training.rl_trainer import SyncRLTrainer
 
@@ -73,7 +73,7 @@ async def run(args: argparse.Namespace) -> None:
         steps=args.steps, groups_per_step=args.groups_per_step, group_size=args.group_size,
         max_tokens=args.max_tokens, temperature=args.temperature, seed=args.seed,
     )
-    backend_config = TinkerBackendConfig(
+    backend_config = TinkerLoRABackendConfig(
         model=args.model, rank=args.rank, loss=args.loss, targets=tuple(args.targets),
         optimizer=OptimizerSettings(params=AdamParams(learning_rate=args.learning_rate)),
         concurrency=args.concurrency, seed=args.seed,
@@ -111,7 +111,7 @@ async def run(args: argparse.Namespace) -> None:
         tokenizer, response_start=args.response_start, response_end=args.response_end,
     )
     with args.output.open("x") if args.output else nullcontext() as output:
-        async with TinkerBackend.open(backend_config) as backend:
+        async with TinkerLoRABackend.open(backend_config) as backend:
             trainer = SyncRLTrainer(backend, config, evaluation, renderer, tokenizer, decode)
             async with aclosing(trainer.train(train_problems, eval_problems)) as steps:
                 async for metrics in steps:

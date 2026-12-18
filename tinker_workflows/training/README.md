@@ -1,6 +1,6 @@
 # Tinker RL training
 
-[`SyncRLTrainer`](rl_trainer.py) updates a LoRA adapter from groups of graded math responses. It reports training loss per trained token and held-out accuracy at a configurable generation cap. Configure the loop with [`TrainerConfig` and `EvalConfig`](configs.py). The CLI opens a [`TinkerBackend`](backend.py), configured with a base model and adapter rank, and passes it to the trainer.
+[`SyncRLTrainer`](rl_trainer.py) updates a LoRA adapter from groups of graded math responses. It reports training loss per trained token and held-out accuracy at a configurable generation cap. Configure the loop with [`TrainerConfig` and `EvalConfig`](configs.py). The CLI opens a [`TinkerLoRABackend`](backend.py), configured with a base model and adapter rank, and passes it to the trainer.
 
 Install the [dependencies](../evaluation/requirements.txt), set `TINKER_API_KEY`, and run from the repository root.
 
@@ -8,16 +8,16 @@ Install the [dependencies](../evaluation/requirements.txt), set `TINKER_API_KEY`
 python -m tinker_workflows.training.train --help
 ```
 
-The CLI's `--learning-rate` sets AdamW's step size. Python callers can pass `OptimizerSettings` to `TinkerBackendConfig` with a Tinker optimizer and its matching step parameters.
+The CLI's `--learning-rate` sets AdamW's step size. Python callers can pass `OptimizerSettings` to `TinkerLoRABackendConfig` with a Tinker optimizer and its matching step parameters.
 
 The default `GroupRelativeStrategy` centers rewards within each rollout group. Pass an [`RLStrategy`](rl_strategies.py) as `SyncRLTrainer(..., strategy=...)` to assign different per-token advantages.
 
-Choose a built-in Tinker loss by name or give `TinkerBackendConfig.loss` an [`RLLoss`](rl_loss.py) that defines how to pack its training data.
+Choose a built-in Tinker loss by name or give `TinkerLoRABackendConfig.loss` an [`RLLoss`](rl_loss.py) that defines how to pack its training data.
 
 Python callers can use an open backend directly:
 
 ```python
-async with TinkerBackend.open(backend_config) as backend:
+async with TinkerLoRABackend.open(backend_config) as backend:
     trainer = SyncRLTrainer(backend, config, evaluation, renderer, tokenizer, decode)
     async for metrics in trainer.train(training_problems, held_out_problems):
         print(metrics)
@@ -61,7 +61,7 @@ batch = [
     LabeledProblem(row, SupervisedTarget(renderer.formatter.format_answer(row["gold_answer"])))
     for row in warmup_problems
 ]
-async with TinkerBackend.open(backend_config) as backend:
+async with TinkerLoRABackend.open(backend_config) as backend:
     evaluator = PolicyEvaluator(renderer, tokenizer, decode)
     sft = SupervisedTrainer(backend, evaluator, evaluation)
     async for metrics in sft.train([batch], held_out_problems):

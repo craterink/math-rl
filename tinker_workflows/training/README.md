@@ -46,3 +46,32 @@ Callbacks run in registration order and can be sync or async.
 | After loss | After forward/backward and before the optimizer step. |
 | After snapshot | At step zero and after each optimizer update and sampler refresh. |
 | After evaluation | After scoring. Receives the held-out rollouts and accuracy. |
+
+### Supervised warm-up
+
+Pass batches of `LabeledProblem` rows to `SupervisedTrainer`. Each target can
+include visible answer text and optional reasoning. The student tokenizer
+formats the assistant turn, and each completion has a total loss weight of one.
+
+```python
+from tinker_workflows.training.evaluation import PolicyEvaluator
+from tinker_workflows.training.sft_trainer import LabeledProblem, SupervisedTarget, SupervisedTrainer
+
+batch = [
+    LabeledProblem(row, SupervisedTarget(renderer.formatter.format_answer(row["gold_answer"])))
+    for row in warmup_problems
+]
+async with TinkerRLBackend.open(backend_config) as backend:
+    evaluator = PolicyEvaluator(renderer, tokenizer, decode)
+    sft = SupervisedTrainer(backend, evaluator, evaluation)
+    async for metrics in sft.train([batch], held_out_problems):
+        print(metrics)
+    rl = SyncRLTrainer(backend, config, evaluation, renderer, tokenizer, decode)
+    async for metrics in rl.train(training_problems, held_out_problems):
+        print(metrics)
+```
+
+Both phases use the same adapter and optimizer. Each calls
+`backend.update()` with a request that pairs the loss with its inputs.
+`RLUpdate` carries sampled tokens, sampling logprobs, and advantages.
+`SupervisedUpdate` carries target tokens and loss weights.

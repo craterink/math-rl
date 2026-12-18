@@ -22,7 +22,7 @@ from tinker_workflows.evaluation.formatting import FORMATTERS
 from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.training.backend import TinkerRLBackend
 from tinker_workflows.training.configs import EvalConfig, OptimizerSettings, Target, TinkerBackendConfig, TrainerConfig
-from tinker_workflows.training.rl_loss import Loss
+from tinker_workflows.training.rl_loss import RLLossName
 from tinker_workflows.training.rl_trainer import SyncRLTrainer
 
 
@@ -50,7 +50,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max-tokens", type=int, default=2048)
     parser.add_argument("--temperature", type=float, default=1.0)
     parser.add_argument("--learning-rate", type=float, default=4e-5)
-    parser.add_argument("--loss", choices=get_args(Loss),
+    parser.add_argument("--loss", choices=get_args(RLLossName),
                         default="importance_sampling")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--eval-dataset", type=Path, help="Independent held-out JSONL instead of splitting the source")

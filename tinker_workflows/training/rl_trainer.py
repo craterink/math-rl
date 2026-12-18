@@ -20,7 +20,7 @@ from tinker_workflows.training.hooks import (
     TrainerHooks,
     TrainingRolloutEvent,
 )
-from tinker_workflows.training.rl_loss import Loss, RLUpdate
+from tinker_workflows.training.rl_loss import RLLossName, RLUpdate
 from tinker_workflows.training.rl_strategies import GroupRelativeStrategy, RLStrategy, assign_advantages
 
 
@@ -37,7 +37,7 @@ class SyncRLTrainer:
         decode: Callable[[list[int]], str],
         *,
         strategy: RLStrategy | None = None,
-        loss: Loss | None = None,
+        loss: RLLossName | None = None,
     ) -> None:
         self.backend = backend
         self.config = config
@@ -47,7 +47,7 @@ class SyncRLTrainer:
         self.decode = decode
         self._evaluator = PolicyEvaluator(renderer, tokenizer, decode)
         self.strategy = strategy if strategy is not None else GroupRelativeStrategy()
-        self.rl_loss: Loss = self.backend.default_rl_loss if loss is None else loss
+        self.rl_loss: RLLossName = self.backend.default_rl_loss if loss is None else loss
         self._hooks = TrainerHooks()
         stop = self._evaluator.stop_tokens
         self._train_sampling = SamplingParams(config.max_tokens, config.temperature, stop)

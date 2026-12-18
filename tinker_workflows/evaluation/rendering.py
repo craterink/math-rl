@@ -6,10 +6,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, NotRequired, TypedDict
 
-from tinker_workflows.data.benchmarks import Problem
+from tinker_workflows.data.problem import Problem
 
 from .formatting import AnswerFormatter
-from .question_formatting import QuestionFormatter
+from .question_formatting import QuestionFormatter, MultipleChoiceQuestionFormatter
 
 
 class Message(TypedDict):
@@ -23,7 +23,7 @@ class MessageRenderer:
     answer_formatter: AnswerFormatter
     few_shot: Sequence[Message] = ()
     nudges: Sequence[str] = ()
-    question_formatter: QuestionFormatter = QuestionFormatter()
+    question_formatter: QuestionFormatter = MultipleChoiceQuestionFormatter()
 
     def labels(self, problem: Problem) -> str | None:
         return self.question_formatter.labels(problem)
@@ -32,7 +32,7 @@ class MessageRenderer:
         return self.question_formatter.gold_answer(problem)
 
     def grade(self, problem: Problem, text: str) -> tuple[str | None, bool]:
-        return self.answer_formatter.grade(text, self.gold_answer(problem))
+        return self.answer_formatter.grade(text, self.gold_answer(problem), labels=self.labels(problem))
 
     def render(self, problem: Problem | str) -> list[Message]:
         question = problem if isinstance(problem, str) else self.question_formatter.format_question(problem)

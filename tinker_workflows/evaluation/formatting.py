@@ -1,4 +1,4 @@
-"""Answer instructions, extraction, and grading for math reasoning."""
+"""Answer instructions, extraction, and grading for benchmark responses."""
 
 from __future__ import annotations
 
@@ -27,9 +27,17 @@ class AnswerFormatter(ABC):
     def format_answer(self, answer: str) -> str:
         return answer
 
-    def grade(self, text: str, gold: str) -> tuple[str | None, bool]:
+    def grade(self, text: str, gold: str, *, labels: str | None = None) -> tuple[str | None, bool]:
         answer = self.extract_answer(text)
+        if labels is not None:
+            return self.grade_label(answer, gold, labels)
         return answer, matches(answer, gold)
+
+    @staticmethod
+    def grade_label(answer: str | None, gold: str, labels: str) -> tuple[str | None, bool]:
+        if answer is None or len(answer) != 1 or answer not in labels:
+            return None, False
+        return answer, answer == gold
 
     def first_correct_end(self, text: str, gold: str) -> int | None:
         """Return the end of the first correct answer, if timing is supported."""
@@ -107,6 +115,32 @@ class FinalLineAnswerFormatter(AnswerFormatter):
         return lines[-1].strip().strip("$") if lines else None
 
 
+class MultipleChoiceAnswerFormatter(AnswerFormatter):
+    """Grade only a standalone option label on the final visible line."""
+
+    prompt_suffix = "\nPut only the chosen option label on the last line."
+
+    def __init__(self, labels: str = "ABCDEFG") -> None:
+        if not labels or len(set(labels)) != len(labels) or any(c.isspace() for c in labels):
+            raise ValueError("Expected unique, non-whitespace option labels")
+        self.labels = labels
+
+    def extract_answer(self, text: str) -> str | None:
+        lines = text.strip().splitlines()
+        answer = lines[-1].strip() if lines else ""
+        return answer if len(answer) == 1 and answer in self.labels else None
+
+    def grade(self, text: str, gold: str, *, labels: str | None = None) -> tuple[str | None, bool]:
+        lines = text.strip().splitlines()
+        answer = lines[-1].strip() if lines else None
+        return self.grade_label(answer, gold, labels if labels is not None else self.labels)
+
+
 BOXED = BoxedAnswerFormatter()
 FINAL_LINE = FinalLineAnswerFormatter()
-ANSWER_FORMATTERS: dict[str, AnswerFormatter] = {"boxed": BOXED, "final-line": FINAL_LINE}
+ANSWER_FORMATTERS: dict[str, AnswerFormatter] = {
+    "boxed": BOXED,
+    "final-line": FINAL_LINE,
+    "choice": MultipleChoiceAnswerFormatter(),
+    "numbered-choice": MultipleChoiceAnswerFormatter("123456789"),
+}

@@ -9,6 +9,7 @@ from typing import Literal
 
 from tinker_workflows.evaluation.formatting import BOXED, AnswerFormatter
 from tinker_workflows.evaluation.rendering import Message, MessageRenderer
+from tinker_workflows.evaluation.question_formatting import QuestionFormatter, MultipleChoiceQuestionFormatter
 
 from .benchmarks import Problem, load_jsonl
 
@@ -126,30 +127,32 @@ _PRESETS: dict[str, tuple[Problem, ...]] = {
 }
 
 
-def few_shot_from_problems(problems: Sequence[Problem], formatter: AnswerFormatter) -> list[Message]:
+def few_shot_from_problems(problems: Sequence[Problem], formatter: AnswerFormatter,
+                           question_formatter: QuestionFormatter = MultipleChoiceQuestionFormatter()) -> list[Message]:
     """Render each question, optional explanation, and formatted gold answer."""
     messages: list[Message] = []
-    renderer = MessageRenderer(formatter)
+    renderer = MessageRenderer(formatter, question_formatter=question_formatter)
     for problem in problems:
         messages.extend(renderer.render(problem))
-        answer = formatter.format_answer(problem["gold_answer"])
+        answer = formatter.format_answer(renderer.gold_answer(problem))
         if explanation := problem.get("explanation"):
             answer = explanation + formatter.answer_separator + answer
         messages.append({"role": "assistant", "content": answer})
     return messages
 
 
-def load_few_shot(choice: str, directory: Path, formatter: AnswerFormatter = BOXED) -> list[Message]:
+def load_few_shot(choice: str, directory: Path, formatter: AnswerFormatter = BOXED,
+                  question_formatter: QuestionFormatter = MultipleChoiceQuestionFormatter()) -> list[Message]:
     """Resolve a preset, Problem JSONL file, or rendered-message JSON file."""
     if choice == "off":
         return []
     if choice == "default":
         choice = "strawberry"
     if choice in _PRESETS:
-        return few_shot_from_problems(_PRESETS[choice], formatter)
+        return few_shot_from_problems(_PRESETS[choice], formatter, question_formatter)
     path = directory / choice
     if path.suffix == ".jsonl":
-        return few_shot_from_problems(load_jsonl(path), formatter)
+        return few_shot_from_problems(load_jsonl(path), formatter, question_formatter)
     return _validate_messages(json.loads(path.read_text()))
 
 

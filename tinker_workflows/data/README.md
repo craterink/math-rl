@@ -18,6 +18,21 @@ Reserve validation and test problems for evaluation.
 OlympiadBench and Omni-MATH use the framework's existing math grader. Symbolic or
 textual answers may require manual review. Scores are not official leaderboard results.
 
+## Multiple choice
+
+Training and evaluation select the answer format automatically. The last line
+must contain only the option label. Evaluation skips the default math example.
+Override with `--answer-format` and `--few-shot` as needed.
+
 Each entry in `BENCHMARKS` describes a loader, its default split, answer format
 and supported filters. For example, `BENCHMARKS["math500"].load(subjects=["Algebra"])`
 selects rows by exact subject while preserving source indices.
+
+## Structured choices
+
+Choice rows store a stem in `question`, ordered answer text in `choices`, and
+one native label per position in `choice_labels`. The native `gold_answer` label
+identifies the correct position even with duplicate text. Use
+`permute_choices(row, order)` from `data.problem` to move the target with its option.
+Use `renderer.render(row)`, `renderer.gold_answer(row)` and `renderer.grade(row, text)`
+together so relabeling changes the prompt, reference and valid response range consistently.

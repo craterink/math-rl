@@ -14,7 +14,7 @@ from tinker_workflows.utils import validate
 if TYPE_CHECKING:
     from tinker_workflows.training.backend import Rollout
 
-Loss = Literal["importance_sampling", "ppo", "cispo", "dro", "gspo", "stable_reinforce"]
+RLLossName = Literal["importance_sampling", "ppo", "cispo", "dro", "gspo", "stable_reinforce"]
 
 
 @dataclass(frozen=True)
@@ -26,7 +26,7 @@ class TrainingExample:
 
 @dataclass(frozen=True)
 class RLUpdate:
-    loss: Loss
+    loss: RLLossName
     examples: Sequence[TrainingExample]
 
     @property
@@ -38,7 +38,7 @@ class RLLoss(Protocol):
     """Describe a Tinker loss and the training input it consumes."""
 
     @property
-    def name(self) -> Loss: ...
+    def name(self) -> RLLossName: ...
 
     @property
     def requires_rollout_provenance(self) -> bool: ...
@@ -59,7 +59,7 @@ def _validate_rollout_provenance(
 class TinkerRLLoss:
     """Pack token targets and per-token advantages for a built-in Tinker RL loss."""
 
-    name: Loss
+    name: RLLossName
 
     @property
     def requires_rollout_provenance(self) -> bool:

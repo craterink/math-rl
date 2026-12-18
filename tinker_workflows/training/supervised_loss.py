@@ -10,7 +10,7 @@ from typing import Literal
 import numpy as np
 import tinker
 
-SupervisedLoss = Literal["cross_entropy"]
+SupervisedLossName = Literal["cross_entropy"]
 
 
 @dataclass(frozen=True)
@@ -30,7 +30,7 @@ class SupervisedExample:
 
 @dataclass(frozen=True)
 class SupervisedUpdate:
-    loss: SupervisedLoss
+    loss: SupervisedLossName
     examples: Sequence[SupervisedExample]
 
     @property
@@ -42,7 +42,7 @@ class SupervisedUpdate:
 class TinkerSupervisedLoss:
     """Select weighted cross-entropy and pack its completion targets."""
 
-    name: SupervisedLoss
+    name: SupervisedLossName
 
     def pack_training_datum(self, example: SupervisedExample) -> tinker.Datum:
         tokens = example.prompt + example.completion

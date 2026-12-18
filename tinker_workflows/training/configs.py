@@ -8,7 +8,7 @@ from typing import Literal
 
 from tinker.types import AdamOptimizerConfig, AdamParams, OptimizerConfig, OptimParams
 
-from tinker_workflows.training.rl_loss import Loss, RLLoss
+from tinker_workflows.training.rl_loss import RLLossName, RLLoss
 
 Target = Literal["mlp", "attn", "unembed"]
 
@@ -26,7 +26,7 @@ class OptimizerSettings:
 class TinkerBackendConfig:
     model: str
     rank: int
-    loss: Loss | RLLoss = "importance_sampling"
+    loss: RLLossName | RLLoss = "importance_sampling"
     optimizer: OptimizerSettings = field(default_factory=OptimizerSettings)
     targets: tuple[Target, ...] = ("mlp", "attn", "unembed")
     concurrency: int = 16

@@ -11,8 +11,8 @@ from typing import Protocol, TypeVar
 import tinker
 
 from tinker_workflows.training.configs import TinkerBackendConfig
-from tinker_workflows.training.rl_loss import Loss, RLLoss, RLUpdate, TinkerRLLoss, TrainingExample as TrainingExample
-from tinker_workflows.training.supervised_loss import SupervisedLoss, SupervisedUpdate, TinkerSupervisedLoss
+from tinker_workflows.training.rl_loss import RLLossName, RLLoss, RLUpdate, TinkerRLLoss, TrainingExample as TrainingExample
+from tinker_workflows.training.supervised_loss import SupervisedLossName, SupervisedUpdate, TinkerSupervisedLoss
 
 
 @dataclass(frozen=True)
@@ -71,7 +71,7 @@ class TrainingBackend(TrainablePolicy, Protocol[UpdateRequest]):
 
 class RLBackend(TrainingBackend[RLUpdate], Protocol):
     @property
-    def default_rl_loss(self) -> Loss: ...
+    def default_rl_loss(self) -> RLLossName: ...
 
 
 class TinkerRLBackend:
@@ -107,7 +107,7 @@ class TinkerRLBackend:
         return self._policy
 
     @property
-    def default_rl_loss(self) -> Loss:
+    def default_rl_loss(self) -> RLLossName:
         return self._default_rl_loss.name
 
     async def sample(
@@ -142,7 +142,7 @@ class TinkerRLBackend:
         if loss_weight <= 0:
             raise ValueError("An update needs a positive total loss weight.")
 
-        loss_name: Loss | SupervisedLoss
+        loss_name: RLLossName | SupervisedLossName
         if isinstance(request, RLUpdate):
             objective = self._default_rl_loss if request.loss == self._default_rl_loss.name else TinkerRLLoss(request.loss)
             if objective.requires_rollout_provenance and not self._default_rl_loss.requires_rollout_provenance:

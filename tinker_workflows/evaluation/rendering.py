@@ -9,6 +9,7 @@ from typing import Literal, NotRequired, TypedDict
 from tinker_workflows.data.benchmarks import Problem
 
 from .formatting import AnswerFormatter
+from .question_formatting import QuestionFormatter
 
 
 class Message(TypedDict):
@@ -22,9 +23,19 @@ class MessageRenderer:
     answer_formatter: AnswerFormatter
     few_shot: Sequence[Message] = ()
     nudges: Sequence[str] = ()
+    question_formatter: QuestionFormatter = QuestionFormatter()
+
+    def labels(self, problem: Problem) -> str | None:
+        return self.question_formatter.labels(problem)
+
+    def gold_answer(self, problem: Problem) -> str:
+        return self.question_formatter.gold_answer(problem)
+
+    def grade(self, problem: Problem, text: str) -> tuple[str | None, bool]:
+        return self.answer_formatter.grade(text, self.gold_answer(problem))
 
     def render(self, problem: Problem | str) -> list[Message]:
-        question = problem if isinstance(problem, str) else problem["question"]
+        question = problem if isinstance(problem, str) else self.question_formatter.format_question(problem)
         content = question + self.answer_formatter.prompt_suffix
         if self.nudges:
             content += "\n" + "\n".join(self.nudges)

@@ -23,7 +23,7 @@ class OptimizerSettings:
 
 
 @dataclass(frozen=True)
-class TinkerBackendConfig:
+class TinkerLoRABackendConfig:
     model: str
     rank: int
     loss: RLLossName = "importance_sampling"
@@ -59,7 +59,7 @@ class EvalConfig:
         _validate_eval_config(self)
 
 
-def _validate_tinker_config(config: TinkerBackendConfig) -> None:
+def _validate_tinker_config(config: TinkerLoRABackendConfig) -> None:
     if min(config.rank, config.concurrency) < 1 or not config.targets:
         raise ValueError("Use positive rank and concurrency and at least one LoRA target.")
 

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
-from typing import Protocol, TypeVar
+from typing import Generic, Protocol, TypeVar
 
 import tinker
 
@@ -85,6 +85,17 @@ class FixedPolicySampler(PolicySampler, Protocol):
     def policy(self) -> PolicyRef: ...
 
 
+Backend = TypeVar("Backend", covariant=True)
+
+
+class ManagedBackend(Protocol[Backend]):
+    def open(self) -> AbstractAsyncContextManager[Backend]: ...
+
+
+class ManagedTrainingBackend(ManagedBackend[TrainingBackend[UpdateRequest]], Protocol[UpdateRequest]):
+    def checkpoint_sampler(self, path: str) -> ManagedBackend[FixedPolicySampler]: ...
+
+
 class TinkerSamplingBackend:
     """Sample one fixed Tinker model or checkpoint."""
 
@@ -94,15 +105,6 @@ class TinkerSamplingBackend:
         self._client = client
         self._sampling_semaphore = semaphore
         self.policy = policy
-
-    @classmethod
-    @asynccontextmanager
-    async def open(
-        cls, *, base_model: str | None = None, model_path: str | None = None, concurrency: int = 16,
-    ) -> AsyncIterator[TinkerSamplingBackend]:
-        with tinker.ServiceClient() as service:
-            client = await service.create_sampling_client(base_model=base_model, model_path=model_path)
-            yield cls(client, asyncio.Semaphore(concurrency))
 
     async def sample(
         self, policy: PolicyRef, prompts: Sequence[list[int]], *, count: int, parameters: SamplingParams,
@@ -142,20 +144,6 @@ class TinkerLoRABackend:
         self._optimizer = config.optimizer.params
         self._sampling_semaphore = asyncio.Semaphore(config.concurrency)
         self._policy = PolicyRef(0)
-
-    @classmethod
-    @asynccontextmanager
-    async def open(cls, config: TinkerLoRABackendConfig) -> AsyncIterator[TinkerLoRABackend]:
-        with tinker.ServiceClient() as service:
-            client = await service.create_lora_training_client(
-                base_model=config.model, rank=config.rank, seed=config.seed,
-                train_mlp="mlp" in config.targets, train_attn="attn" in config.targets,
-                train_unembed="unembed" in config.targets, optimizer=config.optimizer.algorithm,
-            )
-            sampler = await client.save_weights_and_get_sampling_client(
-                record_stability_info=requires_rollout_provenance(config.loss),
-            )
-            yield cls(config, client, sampler)
 
     @property
     def current_policy(self) -> PolicyRef:
@@ -209,3 +197,49 @@ class TinkerLoRABackend:
     async def save_checkpoint(self, name: str) -> str:
         weights = await self._client.save_weights_for_sampler(name)
         return weights.path
+
+
+@dataclass(frozen=True)
+class TinkerManagedBackend(Generic[Backend]):
+    """Create a live Tinker backend within a service session."""
+
+    _connect: Callable[[tinker.ServiceClient], Awaitable[Backend]]
+    concurrency: int
+
+    @asynccontextmanager
+    async def open(self) -> AsyncIterator[Backend]:
+        with tinker.ServiceClient() as service:
+            yield await self._connect(service)
+
+    @staticmethod
+    def sampling(
+        *, base_model: str | None = None, model_path: str | None = None, concurrency: int = 16,
+    ) -> TinkerManagedBackend[TinkerSamplingBackend]:
+        if (base_model is None) == (model_path is None):
+            raise ValueError("Specify exactly one base model or checkpoint path.")
+        if concurrency < 1:
+            raise ValueError("Concurrency must be positive.")
+
+        async def connect(service: tinker.ServiceClient) -> TinkerSamplingBackend:
+            client = await service.create_sampling_client(base_model=base_model, model_path=model_path)
+            return TinkerSamplingBackend(client, asyncio.Semaphore(concurrency))
+
+        return TinkerManagedBackend(connect, concurrency)
+
+    @staticmethod
+    def lora(config: TinkerLoRABackendConfig) -> TinkerManagedBackend[TinkerLoRABackend]:
+        async def connect(service: tinker.ServiceClient) -> TinkerLoRABackend:
+            client = await service.create_lora_training_client(
+                base_model=config.model, rank=config.rank, seed=config.seed,
+                train_mlp="mlp" in config.targets, train_attn="attn" in config.targets,
+                train_unembed="unembed" in config.targets, optimizer=config.optimizer.algorithm,
+            )
+            sampler = await client.save_weights_and_get_sampling_client(
+                record_stability_info=requires_rollout_provenance(config.loss),
+            )
+            return TinkerLoRABackend(config, client, sampler)
+
+        return TinkerManagedBackend(connect, config.concurrency)
+
+    def checkpoint_sampler(self, path: str) -> TinkerManagedBackend[TinkerSamplingBackend]:
+        return TinkerManagedBackend.sampling(model_path=path, concurrency=self.concurrency)

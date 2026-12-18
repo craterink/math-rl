@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
 
-from tinker_workflows.evaluation.formatting import BOXED, Formatter
+from tinker_workflows.evaluation.formatting import BOXED, AnswerFormatter
 from tinker_workflows.evaluation.rendering import Message, Renderer
 
 from .benchmarks import Problem, load_jsonl
@@ -126,7 +126,7 @@ _PRESETS: dict[str, tuple[Problem, ...]] = {
 }
 
 
-def few_shot_from_problems(problems: Sequence[Problem], formatter: Formatter) -> list[Message]:
+def few_shot_from_problems(problems: Sequence[Problem], formatter: AnswerFormatter) -> list[Message]:
     """Render each question, optional explanation, and formatted gold answer."""
     messages: list[Message] = []
     renderer = Renderer(formatter)
@@ -139,7 +139,7 @@ def few_shot_from_problems(problems: Sequence[Problem], formatter: Formatter) ->
     return messages
 
 
-def load_few_shot(choice: str, directory: Path, formatter: Formatter = BOXED) -> list[Message]:
+def load_few_shot(choice: str, directory: Path, formatter: AnswerFormatter = BOXED) -> list[Message]:
     """Resolve a preset, Problem JSONL file, or rendered-message JSON file."""
     if choice == "off":
         return []

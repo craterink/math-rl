@@ -8,7 +8,7 @@ from typing import Literal, NotRequired, TypedDict
 
 from tinker_workflows.data.benchmarks import Problem
 
-from .formatting import Formatter
+from .formatting import AnswerFormatter
 
 
 class Message(TypedDict):
@@ -19,7 +19,7 @@ class Message(TypedDict):
 
 @dataclass(frozen=True)
 class Renderer:
-    formatter: Formatter
+    formatter: AnswerFormatter
     few_shot: Sequence[Message] = ()
     nudges: Sequence[str] = ()
 

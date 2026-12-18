@@ -15,7 +15,7 @@ Pass `--split` to select a split published by the benchmark. **Bold** marks the 
 
 `load_benchmark()` and `load_jsonl()` produce the same `Problem` rows. The renderer sees the question, optional few-shot messages, and instructions from a formatter. Pass its chat messages or worksheet text to your sampler. Grade the visible completion with the same formatter and the row's gold answer.
 
-Use `BoxedFormatter` or `FinalLineFormatter` for the built-in formats. A new format subclasses `Formatter` and supplies its prompt instruction and answer extraction. It can also override how example answers are written or where the first correct answer ends.
+Use `BoxedAnswerFormatter` or `FinalLineAnswerFormatter` for the built-in formats. A new format subclasses `AnswerFormatter` and supplies its prompt instruction and answer extraction. It can also override how example answers are written or where the first correct answer ends.
 
 ```python
 from tinker_workflows.data.benchmarks import load_benchmark

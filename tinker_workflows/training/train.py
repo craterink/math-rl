@@ -23,7 +23,7 @@ from tinker_workflows.evaluation.rendering import Renderer
 from tinker_workflows.training.backend import TinkerRLBackend
 from tinker_workflows.training.configs import EvalConfig, OptimizerSettings, Target, TinkerBackendConfig, TrainerConfig
 from tinker_workflows.training.rl_loss import Loss
-from tinker_workflows.training.trainer import SyncRLTrainer
+from tinker_workflows.training.rl_trainer import SyncRLTrainer
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:

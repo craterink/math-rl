@@ -1,6 +1,6 @@
 # Tinker RL training
 
-`SyncRLTrainer` updates a LoRA adapter from groups of graded math responses. It reports training loss per trained token and held-out accuracy at a configurable generation cap. Configure the loop with [`TrainerConfig` and `EvalConfig`](configs.py). The CLI opens a [`TinkerRLBackend`](backend.py), configured with a base model and adapter rank, and passes it to the trainer.
+[`SyncRLTrainer`](rl_trainer.py) updates a LoRA adapter from groups of graded math responses. It reports training loss per trained token and held-out accuracy at a configurable generation cap. Configure the loop with [`TrainerConfig` and `EvalConfig`](configs.py). The CLI opens a [`TinkerRLBackend`](backend.py), configured with a base model and adapter rank, and passes it to the trainer.
 
 Install the [dependencies](../evaluation/requirements.txt), set `TINKER_API_KEY`, and run from the repository root.
 

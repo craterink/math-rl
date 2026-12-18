@@ -11,7 +11,7 @@ from typing import Protocol, TypeVar
 import tinker
 
 from tinker_workflows.training.configs import TinkerBackendConfig
-from tinker_workflows.training.rl_loss import RLLossName, RLLoss, RLUpdate, TinkerRLLoss, TrainingExample as TrainingExample
+from tinker_workflows.training.rl_loss import RLLossName, RLUpdate, TinkerRLLoss, TrainingExample as TrainingExample
 from tinker_workflows.training.supervised_loss import SupervisedLossName, SupervisedUpdate, TinkerSupervisedLoss
 
 
@@ -78,7 +78,7 @@ class TinkerRLBackend:
     """Apply RL and supervised updates to the same Tinker policy."""
 
     def __init__(
-        self, config: TinkerBackendConfig, client: tinker.TrainingClient, sampler: tinker.SamplingClient, loss: RLLoss,
+        self, config: TinkerBackendConfig, client: tinker.TrainingClient, sampler: tinker.SamplingClient, loss: TinkerRLLoss,
     ) -> None:
         self._client = client
         self._sampler = sampler
@@ -90,7 +90,7 @@ class TinkerRLBackend:
     @classmethod
     @asynccontextmanager
     async def open(cls, config: TinkerBackendConfig) -> AsyncIterator[TinkerRLBackend]:
-        loss = TinkerRLLoss(config.loss) if isinstance(config.loss, str) else config.loss
+        loss = TinkerRLLoss(config.loss)
         with tinker.ServiceClient() as service:
             client = await service.create_lora_training_client(
                 base_model=config.model, rank=config.rank, seed=config.seed,
@@ -144,7 +144,7 @@ class TinkerRLBackend:
 
         loss_name: RLLossName | SupervisedLossName
         if isinstance(request, RLUpdate):
-            objective = self._default_rl_loss if request.loss == self._default_rl_loss.name else TinkerRLLoss(request.loss)
+            objective = TinkerRLLoss(request.loss)
             if objective.requires_rollout_provenance and not self._default_rl_loss.requires_rollout_provenance:
                 raise ValueError("Open the Tinker backend with this loss to record rollout provenance before sampling.")
             loss_name = objective.name

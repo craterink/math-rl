@@ -11,6 +11,7 @@ from typing import cast
 from . import math
 from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
 from .problem import Problem as Problem
+from tinker_workflows.evaluation.question_formatting import QuestionFormatter
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,7 @@ class Benchmark:
     answer_format: str = "boxed"
     supports_level: bool = False
     supports_subjects: bool = False
+    question_formatter: QuestionFormatter = QuestionFormatter()
 
     def load(
         self, split: str | None = None, *, level: int | None = None, subjects: Sequence[str] | None = None,
@@ -54,6 +56,10 @@ BENCHMARKS = {
     )
 }
 LEVEL_BENCHMARKS = tuple(name for name, spec in BENCHMARKS.items() if spec.supports_level)
+
+
+def benchmark_question_formatter(name: str | None) -> QuestionFormatter:
+    return BENCHMARKS[name].question_formatter if name is not None else QuestionFormatter()
 
 
 def default_answer_format(name: str | None) -> str:

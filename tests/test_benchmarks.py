@@ -9,7 +9,7 @@ class MathTests(unittest.TestCase):
     def test_registry(self, load):
         load.return_value = [dict(problem="Q", answer="3", unique_id="x", level=2, subject="Algebra")]
         spec = BENCHMARKS["math500"]
-        self.assertEqual(spec.load(level=2, subjects=["Algebra"])[0]["gold_answer"], "3")
+        self.assertEqual(spec.load(level=2, subjects=["Algebra"])[0].get("gold_answer"), "3")
         self.assertEqual(load.call_args.kwargs["split"], "test")
         self.assertEqual(spec.load(level=1), [])
 
@@ -20,11 +20,11 @@ class MathTests(unittest.TestCase):
     @patch("datasets.load_dataset")
     def test_math_sources(self, load):
         load.return_value = [dict(question="Q", answer="work #### 7")]
-        self.assertEqual(load_benchmark("gsm8k_platinum")[0]["gold_answer"], "7")
+        self.assertEqual(load_benchmark("gsm8k_platinum")[0].get("gold_answer"), "7")
         load.return_value = [dict(problem="Q", url="source", answer=42.0)]
-        self.assertEqual(load_benchmark("amc")[0]["gold_answer"], "42")
+        self.assertEqual(load_benchmark("amc")[0].get("gold_answer"), "42")
         load.return_value = [dict(is_multiple_answer=True), dict(
             is_multiple_answer=False, id=3, question="Q", final_answer=["2"], subfield="Algebra")]
         self.assertEqual(load_benchmark("olympiadbench")[0]["eval_index"], 1)
         load.return_value = [dict(answer=" "), dict(problem="Q", domain=["Geometry"], answer=" x ")]
-        self.assertEqual(load_benchmark("omni_math")[0]["gold_answer"], "x")
+        self.assertEqual(load_benchmark("omni_math")[0].get("gold_answer"), "x")

@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from contextlib import aclosing, nullcontext
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 from pathlib import Path
 import random
@@ -40,6 +40,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--response-start", help="Require this marker and grade text after its last occurrence",
     )
     parser.add_argument("--response-end", help="Stop grading at this marker")
+    parser.add_argument("--choice-labels", help="Override the displayed option labels")
     parser.add_argument("--answer-format", choices=ANSWER_FORMATTERS)
     parser.add_argument("--few-shot", default="off", metavar="NAME|off|FILE")
     parser.add_argument("--nudge", action="append", default=[])
@@ -63,6 +64,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--output", type=Path, help="Also write step metrics to a new JSONL file")
     args = parser.parse_args(argv)
     args.answer_format = args.answer_format or default_answer_format(args.benchmark)
+    args.question_formatter = benchmark_question_formatter(args.benchmark)
+    if args.choice_labels is not None:
+        args.question_formatter = replace(args.question_formatter, option_labels=args.choice_labels)
     if args.dataset and (args.level is not None or args.split):
         parser.error("--split and --level require --benchmark")
     if args.eval_examples < 1:
@@ -106,7 +110,7 @@ async def run(args: argparse.Namespace) -> None:
         raise ValueError("Requested more training questions than remain after the held-out split.")
 
     formatter = ANSWER_FORMATTERS[args.answer_format]
-    questions = benchmark_question_formatter(args.benchmark)
+    questions = args.question_formatter
     renderer = MessageRenderer(formatter, few_shot=load_few_shot(args.few_shot, Path.cwd(), formatter, questions),
                                nudges=args.nudge, question_formatter=questions)
     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer or args.model.split(":", 1)[0])

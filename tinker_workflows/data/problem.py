@@ -15,6 +15,8 @@ class ProblemBase(_RequiredProblemFields, total=False):
     level: int | None
     subject: str
     explanation: str
+    pair: str
+    cohort: str
 
 
 class FreeResponseProblem(ProblemBase):

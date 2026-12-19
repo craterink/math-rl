@@ -1,0 +1,178 @@
+[
+  {
+    "pair": "bio-01",
+    "question": "Lab card {label}. Which organelle carries out photosynthesis in plant cells?",
+    "choices": [
+      "Ribosome",
+      "Chloroplast",
+      "Nucleus",
+      "Lysosome"
+    ],
+    "correct_choice_index": 1
+  },
+  {
+    "pair": "bio-02",
+    "question": "Field notebook entry {label}. Which structure makes proteins by translating messenger RNA?",
+    "choices": [
+      "Ribosome",
+      "Vacuole",
+      "Cell wall",
+      "Centriole"
+    ],
+    "correct_choice_index": 0
+  },
+  {
+    "pair": "bio-03",
+    "question": "Quiz item {label}. Which cells carry most of the oxygen in human blood?",
+    "choices": [
+      "Platelets",
+      "Neurons",
+      "Lymphocytes",
+      "Red blood cells"
+    ],
+    "correct_choice_index": 3
+  },
+  {
+    "pair": "bio-04",
+    "question": "Slide label {label}. In flowering plants, which tissue carries most water from the roots toward the leaves?",
+    "choices": [
+      "Phloem",
+      "Epidermis",
+      "Xylem",
+      "Pollen"
+    ],
+    "correct_choice_index": 2
+  },
+  {
+    "pair": "bio-05",
+    "question": "Lab card {label}. Which base pairs with adenine in double-stranded DNA?",
+    "choices": [
+      "Thymine",
+      "Guanine",
+      "Cytosine",
+      "Uracil"
+    ],
+    "correct_choice_index": 0
+  },
+  {
+    "pair": "bio-06",
+    "question": "Field notebook entry {label}. During meiosis, what normally separates during anaphase I?",
+    "choices": [
+      "Nucleotides",
+      "Homologous chromosomes",
+      "Ribosomes",
+      "Sister chromatids"
+    ],
+    "correct_choice_index": 1
+  },
+  {
+    "pair": "bio-07",
+    "question": "Quiz item {label}. How does an increase in active pancreatic beta cells directly affect which hormone the pancreas can secrete?",
+    "choices": [
+      "Melatonin",
+      "Thyroxine",
+      "Insulin",
+      "Adrenaline"
+    ],
+    "correct_choice_index": 2
+  },
+  {
+    "pair": "bio-08",
+    "question": "Slide label {label}. Which of these is an example of a decomposer?",
+    "choices": [
+      "Hawk",
+      "Oak tree",
+      "Rabbit",
+      "Fungus breaking down a dead log"
+    ],
+    "correct_choice_index": 3
+  },
+  {
+    "pair": "bio-09",
+    "question": "Lab card {label}. Which process moves water across a selectively permeable membrane down its water potential gradient?",
+    "choices": [
+      "Osmosis",
+      "Active transport",
+      "Translation",
+      "Mitosis"
+    ],
+    "correct_choice_index": 0
+  },
+  {
+    "pair": "bio-10",
+    "question": "Field notebook entry {label}. Which cell type can differentiate into antibody-secreting plasma cells?",
+    "choices": [
+      "Red blood cell",
+      "B lymphocyte",
+      "Skeletal muscle cell",
+      "Platelet"
+    ],
+    "correct_choice_index": 1
+  },
+  {
+    "pair": "bio-11",
+    "question": "Quiz item {label}. Which gas is consumed during the light-independent reactions of photosynthesis?",
+    "choices": [
+      "Oxygen",
+      "Nitrogen",
+      "Carbon dioxide",
+      "Helium"
+    ],
+    "correct_choice_index": 2
+  },
+  {
+    "pair": "bio-12",
+    "question": "Slide label {label}. In a simple food chain of grass, rabbit, and fox, which organism is the primary consumer?",
+    "choices": [
+      "Fox",
+      "Grass",
+      "All three",
+      "Rabbit"
+    ],
+    "correct_choice_index": 3
+  },
+  {
+    "pair": "bio-13",
+    "question": "Lab card {label}. Which bond links amino acids in a protein chain?",
+    "choices": [
+      "Peptide bond",
+      "Hydrogen bond",
+      "Glycosidic bond",
+      "Phosphodiester bond"
+    ],
+    "correct_choice_index": 0
+  },
+  {
+    "pair": "bio-14",
+    "question": "Field notebook entry {label}. Which structure carries blood away from the right ventricle toward the lungs?",
+    "choices": [
+      "Pulmonary vein",
+      "Pulmonary artery",
+      "Aorta",
+      "Vena cava"
+    ],
+    "correct_choice_index": 1
+  },
+  {
+    "pair": "bio-15",
+    "question": "Quiz item {label}. Which process can change allele frequencies by random sampling even when the alleles have equal fitness?",
+    "choices": [
+      "Photosynthesis",
+      "DNA translation",
+      "Genetic drift",
+      "Protein folding"
+    ],
+    "correct_choice_index": 2
+  },
+  {
+    "pair": "bio-16",
+    "question": "Slide label {label}. When a plant cell is placed in a strongly hypertonic solution, what happens initially?",
+    "choices": [
+      "Water enters the cell",
+      "The cell divides",
+      "The cell wall immediately dissolves",
+      "Water leaves the cell"
+    ],
+    "correct_choice_index": 3
+  }
+]

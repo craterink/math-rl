@@ -1,6 +1,7 @@
 """Evaluate a Tinker-hosted chat model or sampler checkpoint on a dataset."""
 import argparse
 import asyncio
+from dataclasses import replace
 import json
 import math
 import os
@@ -40,12 +41,13 @@ async def main(args):
     if args.limit:
         rows = rows[:args.limit]
     renderer = MessageRenderer(ANSWER_FORMATTERS[args.answer_format], few_shot=args.examples, nudges=args.nudge,
-                               question_formatter=benchmark_question_formatter(args.benchmark))
+                               question_formatter=args.question_formatter)
     concurrency = asyncio.Semaphore(16)
     effort = {"default": None, "on": True, "off": False}[args.thinking]
     async with httpx.AsyncClient() as client:
         async def evaluate(row: Problem):
             prompt = renderer.render(row)
+            reference = renderer.format_question(row)
 
             async def draw(index):
                 seed = None if args.seed is None else args.seed + index
@@ -56,6 +58,8 @@ async def main(args):
                 visible = result.pop("visible")
                 answer, correct = renderer.grade(row, visible)
                 sample = dict(**row, **result, response=visible, answer=answer, correct=correct, thinking_mode=args.thinking)
+                sample["rendered_choice_labels"] = reference.valid_labels
+                sample["rendered_gold_answer"] = reference.expected_answer
                 if args.samples_per_question > 1:
                     sample["sample_index"] = index
                 return sample
@@ -69,7 +73,7 @@ async def main(args):
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in results)
     )
     for row in results:
-        print(row["eval_index"], row["answer"], row["gold_answer"], row["correct"], row["tokens"])
+        print(row["eval_index"], row["answer"], row["rendered_gold_answer"], row["correct"], row["tokens"])
     if groups:
         n = args.samples_per_question
         correct_counts = [sum(sample["correct"] for sample in group) for group in groups]
@@ -93,6 +97,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
     parser.add_argument("--thinking", choices=("default", "on", "off"), default="default",
                         help="Request a reasoning mode on models that support it")
+    parser.add_argument("--choice-labels", help="Override the displayed option labels")
     parser.add_argument("--answer-format", choices=ANSWER_FORMATTERS)
     parser.add_argument("--nudge", action="append", default=[], help="Append a prompt instruction")
     parser.add_argument("--few-shot", metavar="NAME|off|FILE")
@@ -104,8 +109,11 @@ if __name__ == "__main__":
     parser.add_argument("--pass-k", nargs="+", type=int, default=[1], metavar="K")
     args = parser.parse_args()
     args.answer_format = args.answer_format or default_answer_format(args.benchmark)
+    args.question_formatter = benchmark_question_formatter(args.benchmark)
+    if args.choice_labels is not None:
+        args.question_formatter = replace(args.question_formatter, option_labels=args.choice_labels)
     if args.few_shot is None:
-        args.few_shot = "strawberry"
+        args.few_shot = "off" if args.answer_format == "choice" else "strawberry"
     if any(k < 1 or k > args.samples_per_question for k in args.pass_k):
         parser.error("Each pass@k needs 1 <= k <= samples-per-question.")
     if not math.isfinite(args.temperature) or args.temperature < 0 or not 0 < args.top_p <= 1:
@@ -114,7 +122,7 @@ if __name__ == "__main__":
         parser.error("Use a positive top-k or -1 for unlimited.")
     try:
         args.examples = load_few_shot(args.few_shot, Path.cwd(), ANSWER_FORMATTERS[args.answer_format],
-                                      benchmark_question_formatter(args.benchmark))
+                                      args.question_formatter)
     except (ValueError, OSError) as error:
         parser.error(str(error))
     if args.split and not args.benchmark:

@@ -6,12 +6,11 @@ import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
 
 from . import math
 from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
-from .problem import Problem as Problem
-from tinker_workflows.evaluation.question_formatting import QuestionFormatter
+from .problem import Problem as Problem, parse_problem
+from tinker_workflows.evaluation.question_formatting import MultipleChoiceQuestionFormatter
 
 
 @dataclass(frozen=True)
@@ -22,7 +21,7 @@ class Benchmark:
     answer_format: str = "boxed"
     supports_level: bool = False
     supports_subjects: bool = False
-    question_formatter: QuestionFormatter = QuestionFormatter()
+    question_formatter: MultipleChoiceQuestionFormatter = MultipleChoiceQuestionFormatter()
 
     def load(
         self, split: str | None = None, *, level: int | None = None, subjects: Sequence[str] | None = None,
@@ -58,8 +57,8 @@ BENCHMARKS = {
 LEVEL_BENCHMARKS = tuple(name for name, spec in BENCHMARKS.items() if spec.supports_level)
 
 
-def benchmark_question_formatter(name: str | None) -> QuestionFormatter:
-    return BENCHMARKS[name].question_formatter if name is not None else QuestionFormatter()
+def benchmark_question_formatter(name: str | None) -> MultipleChoiceQuestionFormatter:
+    return BENCHMARKS[name].question_formatter if name is not None else MultipleChoiceQuestionFormatter()
 
 
 def default_answer_format(name: str | None) -> str:
@@ -81,17 +80,12 @@ def load_jsonl(path: Path) -> list[Problem]:
     for line in path.read_text().splitlines():
         if not line.strip():
             continue
-        row = json.loads(line)
-        index = row.get("eval_index") if isinstance(row, dict) else None
-        if type(index) is not int or index in ids:
+        row = parse_problem(json.loads(line))
+        index = row["eval_index"]
+        if index in ids:
             raise ValueError("Every row needs a unique integer eval_index.")
-        if any(not isinstance(row.get(key), str) or not row[key].strip()
-               for key in ("question", "gold_answer")):
-            raise ValueError("Every row needs nonempty question and gold_answer strings.")
-        if "explanation" in row and not isinstance(row["explanation"], str):
-            raise ValueError("A problem explanation must be a string.")
         ids.add(index)
-        rows.append(cast(Problem, row))
+        rows.append(row)
     if not rows:
         raise ValueError("The dataset is empty.")
     return rows

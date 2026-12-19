@@ -23,7 +23,20 @@ async with TinkerManagedBackend.lora(backend_config).open() as backend:
         print(metrics)
 ```
 
-The CLI reserves a seeded holdout from the chosen benchmark or JSONL by default. Use `--eval-dataset` for a separate holdout. Each metric line contains the batch number, cumulative optimizer updates, optional loss, and optional held-out accuracy. The runner evaluates before training, at the configured interval, and after the last batch.
+The CLI uses [benchmark validation](../data/README.md#validation-splits) when
+available. GSM8K and MATH LightEval train on the remainder of their train
+splits. MMLU defaults to dev with published validation, or use
+`--split auxiliary_train` for the larger source without subject labels.
+Published validation is sampled in a fixed order with seed 42 to avoid
+subject ordering. Changing `--seed` shuffles training only. `--eval-examples`
+takes a prefix of the filtered validation panel and fails if too few rows remain.
+
+JSONL and benchmarks without validation use a seeded holdout. Use
+`--ad-hoc-holdout` to request that behavior on the selected training pool,
+or `--eval-dataset` for an independent JSONL. Neither option restores virtual
+validation rows to train. Test-only benchmarks require an explicit `--split`.
+
+Each metric line contains the batch number, cumulative optimizer updates, optional loss, and optional held-out accuracy. The runner evaluates before training, at the configured interval, and after the last batch.
 
 ### Hooks
 

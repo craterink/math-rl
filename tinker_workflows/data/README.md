@@ -44,7 +44,7 @@ For science, `gpqa_diamond` loads the public Simple Evals CSV, verifies its
 digest and shuffles options in source order with seed 41. The original pilot
 sampled a subset before shuffling, so its option order differs.
 `biology` expands 16 local questions into 64 numbered-choice variants.
-Use `pair` to group variants and `cohort` to distinguish both digits, 6, 7
+Use `group_id` to group variants and `cohort` to distinguish both digits, 6, 7
 or neither. The formatter supplies the final answer instruction.
 
 To compare a model across domains, run from the repository root with
@@ -73,3 +73,32 @@ and layout, and the index identifies the correct option even with repeated text.
 Pass the raw problem to `renderer.render(row)` and `renderer.grade(row, text)`.
 Inspect `renderer.format_question(row)` when the rendered reference is needed
 together so relabeling changes the prompt, reference and valid response range consistently.
+
+## Validation splits
+
+Use `BENCHMARKS[name].splits` to inspect the available names. Both
+`load_benchmark("gsm8k", "validation")` and the evaluation CLI's
+`--benchmark gsm8k --split validation` select the same fixed rows.
+The registry accepts exact split names. Direct dataset loaders still read the
+published data without reserving validation.
+
+| Benchmark | Default training pool | Validation | Test |
+| --- | --- | --- | --- |
+| gsm8k | 6,973 | 500 virtual | 1,319 |
+| math_lighteval | 6,996 | 500 virtual | 5,000 |
+| mmlu | 284 from dev | 1,531 published | 14,042 |
+
+Virtual validation uses seed 42 on the full normalized training source before
+subject or level filtering. All 500 rows remain excluded even if a run scores
+only 16. MATH LightEval yields 7,496 eligible training rows before partitioning.
+The MMLU runner removes one dev question shared with validation. The published
+dev split itself still contains 285 rows.
+
+## Grouped holdouts
+
+Set the same nonempty `group_id` on every variant of an underlying question.
+The trainer samples groups together and excludes all siblings of scored rows,
+including any left over when the final group exceeds the evaluation budget.
+Exact question duplicates are also reserved. For a separate evaluation file,
+the entire file must be disjoint from training by question and group ID.
+Both RL and supervised training validate this boundary.

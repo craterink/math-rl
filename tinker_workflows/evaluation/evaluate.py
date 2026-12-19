@@ -35,7 +35,7 @@ async def main(args):
         os.environ[key] = value
 
     if args.benchmark:
-        rows = load_benchmark(args.benchmark, split=args.split, level=args.level)
+        rows = load_benchmark(args.benchmark, split=args.split, level=args.level, subjects=args.subject)
     else:
         rows = load_jsonl(args.dataset)
     if args.limit:
@@ -87,6 +87,7 @@ if __name__ == "__main__":
     data = parser.add_mutually_exclusive_group(required=True)
     data.add_argument("--dataset", type=Path, help="Input JSONL file")
     data.add_argument("--benchmark", choices=BENCHMARKS)
+    parser.add_argument("--subject", action="append", help="Benchmark subject, repeat to include several")
     parser.add_argument("--split", help="Override the published split for a named benchmark")
     parser.add_argument("--level", type=int, choices=range(1, 6), help="Filter MATH problems by difficulty")
     model = parser.add_mutually_exclusive_group(required=True)
@@ -108,6 +109,8 @@ if __name__ == "__main__":
     parser.add_argument("--samples-per-question", type=int, default=1)
     parser.add_argument("--pass-k", nargs="+", type=int, default=[1], metavar="K")
     args = parser.parse_args()
+    if args.subject and (not args.benchmark or not BENCHMARKS[args.benchmark].supports_subjects):
+        parser.error("--subject requires a benchmark with subject metadata")
     args.answer_format = args.answer_format or default_answer_format(args.benchmark)
     args.question_formatter = benchmark_question_formatter(args.benchmark)
     if args.choice_labels is not None:

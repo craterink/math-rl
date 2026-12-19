@@ -15,7 +15,7 @@ class ProblemBase(_RequiredProblemFields, total=False):
     level: int | None
     subject: str
     explanation: str
-    pair: str
+    group_id: str
     cohort: str
 
 
@@ -76,6 +76,8 @@ def parse_problem(value: object) -> Problem:
         raise ValueError("Every problem needs a nonempty question.")
     if "explanation" in value and not isinstance(value["explanation"], str):
         raise ValueError("A problem explanation must be a string.")
+    if "group_id" in value and (not isinstance(value["group_id"], str) or not value["group_id"].strip()):
+        raise ValueError("A group_id must be a nonempty string.")
     if "choices" in value or "correct_choice_index" in value:
         if "choices" not in value or "correct_choice_index" not in value:
             raise ValueError("Multiple-choice rows require choices and correct_choice_index.")

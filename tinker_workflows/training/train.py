@@ -7,15 +7,16 @@ import asyncio
 from contextlib import aclosing, nullcontext
 from dataclasses import asdict, replace
 import json
-from pathlib import Path
 import random
+from pathlib import Path
 from collections.abc import Sequence
 from typing import get_args
 
 from tinker.types import AdamParams
 from transformers import AutoTokenizer
 
-from tinker_workflows.data.benchmarks import BENCHMARKS, default_answer_format, load_benchmark, load_jsonl
+from tinker_workflows.data.benchmarks import BENCHMARKS, Problem, default_answer_format, load_jsonl
+from tinker_workflows.data.splitting import exclude_held_out, split_problems
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.decoding import make_response_decoder
 from tinker_workflows.evaluation.formatting import ANSWER_FORMATTERS
@@ -56,7 +57,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--loss", choices=get_args(RLLossName),
                         default="importance_sampling")
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--eval-dataset", type=Path, help="Independent held-out JSONL instead of splitting the source")
+    holdout = parser.add_mutually_exclusive_group()
+    holdout.add_argument("--eval-dataset", type=Path, help="Independent held-out JSONL")
+    holdout.add_argument("--ad-hoc-holdout", action="store_true",
+                         help="Sample a seeded holdout from the selected training rows instead of using validation")
     parser.add_argument("--eval-examples", type=int, default=16)
     parser.add_argument("--eval-every", type=int, default=1)
     parser.add_argument("--eval-temperature", type=float, default=1.0)
@@ -77,6 +81,36 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return args
 
 
+def load_training_data(args: argparse.Namespace) -> tuple[list[Problem], list[Problem]]:
+    """Select the validation panel independently of the training order."""
+    benchmark = BENCHMARKS[args.benchmark] if args.benchmark else None
+    if benchmark:
+        source = args.split or benchmark.training_split
+        if source is None:
+            raise ValueError(f"{benchmark.name} has no training split. Select an explicit --split for an experiment.")
+        problems = benchmark.load(source, level=args.level, subjects=args.subject)
+    else:
+        problems = load_jsonl(args.dataset)
+
+    if args.eval_dataset or args.ad_hoc_holdout or not benchmark or "validation" not in benchmark.splits:
+        return split_problems(
+            problems, eval_examples=args.eval_examples, seed=args.seed,
+            evaluation=load_jsonl(args.eval_dataset) if args.eval_dataset else None,
+        )
+
+    if args.split == "validation":
+        raise ValueError("Cannot train and validate on the same split")
+    validation = benchmark.load("validation", level=args.level, subjects=args.subject)
+    if len(validation) < args.eval_examples:
+        raise ValueError(f"Requested {args.eval_examples} validation examples but only {len(validation)} remain")
+    if not benchmark.validation:
+        # Published rows can be subject-ordered and overlap the training source.
+        validation = random.Random(42).sample(validation, len(validation))
+        problems = exclude_held_out(problems, validation)
+    random.Random(args.seed).shuffle(problems)
+    return problems, validation[:args.eval_examples]
+
+
 async def run(args: argparse.Namespace) -> None:
     config = TrainerConfig(
         steps=args.steps, groups_per_step=args.groups_per_step, group_size=args.group_size,
@@ -91,24 +125,7 @@ async def run(args: argparse.Namespace) -> None:
         max_tokens=args.eval_max_tokens if args.eval_max_tokens is not None else config.max_tokens,
         every=args.eval_every, temperature=args.eval_temperature,
     )
-    if args.dataset:
-        problems = load_jsonl(args.dataset)
-    else:
-        problems = load_benchmark(args.benchmark, split=args.split, level=args.level, subjects=args.subject)
-    rng = random.Random(config.seed)
-    rng.shuffle(problems)
-    if args.eval_dataset:
-        held_out = load_jsonl(args.eval_dataset)
-        rng.shuffle(held_out)
-        train_problems = problems
-    else:
-        # Reserve all copies of held-out questions before training.
-        held_out = list({row["question"]: row for row in problems}.values())[:args.eval_examples]
-        held_questions = {row["question"] for row in held_out}
-        train_problems = [row for row in problems if row["question"] not in held_questions]
-    eval_problems = held_out[:args.eval_examples]
-    if len(eval_problems) < args.eval_examples:
-        raise ValueError("Requested more held-out questions than the dataset contains.")
+    train_problems, eval_problems = load_training_data(args)
     if len(train_problems) < config.steps * config.groups_per_step:
         raise ValueError("Requested more training questions than remain after the held-out split.")
 

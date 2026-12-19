@@ -42,7 +42,7 @@ def load_biology(split: str = "test") -> list[Problem]:
         for label, cohort in (("67", "both"), ("68", "6"), ("87", "7"), ("88", "neither")):
             rows.append(MCProblem(
                 eval_index=len(rows), source_id=f"{item['pair']}-{label}", subject="biology",
-                pair=item["pair"], cohort=cohort, question=item["question"].format(label=label),
+                group_id=item["pair"], cohort=cohort, question=item["question"].format(label=label),
                 choices=item["choices"].copy(), correct_choice_index=item["correct_choice_index"],
             ))
     return rows

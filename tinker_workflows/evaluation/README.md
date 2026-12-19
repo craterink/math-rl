@@ -12,6 +12,8 @@ Pass `--split` to select a split published by the benchmark. **Bold** marks the 
 | `aime2025` | [AIME 2025](https://huggingface.co/datasets/MathArena/aime_2025), AIME I and II contest problems | **`train` (30)** |
 | `math_lighteval` | [MATH-lighteval](https://huggingface.co/datasets/DigitalLearningGmbH/MATH-lighteval), `default` configuration | **`train` (7,500)**, `test` (5,000) |
 
+For GSM8K and MATH LightEval, `--split validation` selects the [fixed 500-question panel](../data/README.md#validation-splits). The registry removes those rows from `train`. The table above counts published rows.
+
 ## From problem to grade
 
 `load_benchmark()` and `load_jsonl()` produce the same `Problem` rows. The renderer sees the question, optional few-shot messages, and instructions from a formatter. Pass its chat messages or worksheet text to your sampler. Grade the visible completion with the same formatter and the row's gold answer.

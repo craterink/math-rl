@@ -71,6 +71,6 @@ class ScienceTests(unittest.TestCase):
         self.assertEqual(len(rows), 64)
         for i in range(0, 64, 4):
             group = rows[i:i+4]
-            self.assertEqual(len({row.get("pair") for row in group}), 1)
+            self.assertEqual(len({row.get("group_id") for row in group}), 1)
             self.assertEqual(len({row.get("correct_choice_index") for row in group}), 1)
             self.assertEqual({row.get("cohort") for row in group}, {"both", "6", "7", "neither"})

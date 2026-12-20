@@ -12,6 +12,7 @@ class FormattedQuestion:
     expected_answer: str
     valid_labels: str | None = None
 
+
 @dataclass(frozen=True)
 class QuestionFormatter:
     def format_question(self, problem: Problem) -> FormattedQuestion:

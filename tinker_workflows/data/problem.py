@@ -4,9 +4,21 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import MISSING, dataclass, field, fields
-from typing import Self
+from typing import Literal, Self, TypeGuard, TypedDict
 
 from math_verify import parse, verify
+
+
+class ParsedFreeResponseAnswer(TypedDict):
+    kind: Literal["free_response"]
+    text: str
+
+
+ParsedAnswer = ParsedFreeResponseAnswer | None
+
+
+def is_free_response_answer(answer: ParsedAnswer) -> TypeGuard[ParsedFreeResponseAnswer]:
+    return answer is not None and answer["kind"] == "free_response"
 
 
 def matches_math(answer: str | None, gold: str) -> bool:
@@ -32,7 +44,7 @@ class Problem(ABC):
             raise ValueError("A problem explanation must be a string.")
 
     @abstractmethod
-    def grade(self, answer: str | None) -> bool:
+    def grade(self, answer: ParsedAnswer) -> bool:
         """Grade a canonical answer independently of the displayed format."""
 
     def to_dict(self) -> dict[str, object]:
@@ -74,5 +86,5 @@ class FreeResponseProblem(Problem):
         if not isinstance(self.gold_answer, str) or not self.gold_answer.strip():
             raise ValueError("Free-response rows require a nonempty gold_answer.")
 
-    def grade(self, answer: str | None) -> bool:
-        return matches_math(answer, self.gold_answer)
+    def grade(self, answer: ParsedAnswer) -> bool:
+        return is_free_response_answer(answer) and matches_math(answer["text"], self.gold_answer)

@@ -83,3 +83,8 @@ class PredicateMetric:
 
     def measure(self, observation: ResponseObservation) -> float:
         return float(self.predicate(observation))
+
+
+BUILTIN_METRICS: dict[str, EvaluationMetric] = {
+    metric.name: metric for metric in (Accuracy(), CompletionLength(), ReasoningLength(), TruncationRate())
+}

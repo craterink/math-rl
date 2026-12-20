@@ -19,10 +19,16 @@ def messages(question: str, few_shot: str = "off") -> list[Message]:
 
 
 def reasoning_length(choice):
-    reasoning = (choice["message"].get("reasoning_content") or "").encode()
+    content_text = choice["message"].get("reasoning_content")
+    if content_text is None:
+        return None
+    reasoning = content_text.encode()
     if not reasoning:
         return 0
-    chunks = [bytes(token["bytes"]) for token in choice["logprobs"]["content"]]
+    content = (choice.get("logprobs") or {}).get("content")
+    if not content or any(token.get("bytes") is None for token in content):
+        return None
+    chunks = [bytes(token["bytes"]) for token in content]
     start = b"".join(chunks).find(reasoning)
     if start < 0:
         return None

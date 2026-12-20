@@ -13,7 +13,8 @@ from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.formatting import ANSWER_FORMATTERS
 from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.data.benchmarks import benchmark_question_formatter
-from tinker_workflows.evaluation.metrics import pass_at_k
+from tinker_workflows.evaluation.metrics import BUILTIN_METRICS, pass_at_k, summarize_metrics
+from tinker_workflows.evaluation.observations import ResponseObservation
 from tinker_workflows.evaluation.chat import complete
 
 
@@ -41,6 +42,7 @@ async def main(args):
         rows = rows[:args.limit]
     renderer = MessageRenderer(ANSWER_FORMATTERS[args.answer_format], few_shot=args.examples, nudges=args.nudge,
                                question_formatter=benchmark_question_formatter(args.benchmark))
+    selected_metrics = args.metric or ["accuracy", "completion_tokens", "truncation_rate"]
     concurrency = asyncio.Semaphore(16)
     effort = {"default": None, "on": True, "off": False}[args.thinking]
     async with httpx.AsyncClient() as client:
@@ -52,7 +54,7 @@ async def main(args):
                 async with concurrency:
                     result = await complete(client, args.checkpoint or args.model, prompt, budget=args.max_tokens,
                                             seed=seed, temperature=args.temperature, top_p=args.top_p, top_k=args.top_k,
-                                            measure=False, reasoning_effort=effort, inspect_choice=reasoning_text)
+                                            measure="reasoning_tokens" in selected_metrics, reasoning_effort=effort, inspect_choice=reasoning_text)
                 visible = result.pop("visible")
                 answer, correct = renderer.grade(row, visible)
                 sample = dict(**row.to_dict(), **result, response=visible, answer=answer, correct=correct, thinking_mode=args.thinking)
@@ -65,6 +67,16 @@ async def main(args):
         groups = await asyncio.gather(*(evaluate(row) for row in rows))
 
     results = [sample for group in groups for sample in group]
+    observations = (
+        ResponseObservation(row, sample["response"], sample["answer"], sample["correct"],
+                            sample["tokens"], sample["finish"], sample.get("reasoning_tokens"))
+        for row, group in zip(rows, groups, strict=True) for sample in group
+    )
+    metrics = summarize_metrics(observations, [BUILTIN_METRICS[name] for name in selected_metrics])
+    for name, summary in metrics.items():
+        value = f"{summary.mean:.4g}" if summary.mean is not None else "unavailable"
+        print(f"{name}: {value} (n={summary.count})")
+
     args.output.write_text(
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in results)
     )
@@ -100,9 +112,13 @@ if __name__ == "__main__":
     parser.add_argument("--top-p", type=float, default=1.0)
     parser.add_argument("--top-k", type=int, default=-1)
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--metric", action="append", choices=BUILTIN_METRICS,
+                        help="Metric to report (repeatable); reasoning_tokens requests logprobs")
     parser.add_argument("--samples-per-question", type=int, default=1)
     parser.add_argument("--pass-k", nargs="+", type=int, default=[1], metavar="K")
     args = parser.parse_args()
+    if args.metric and len(set(args.metric)) != len(args.metric):
+        parser.error("Each --metric may be supplied once.")
     args.answer_format = args.answer_format or default_answer_format(args.benchmark)
     if args.few_shot is None:
         args.few_shot = "strawberry"

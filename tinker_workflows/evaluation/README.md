@@ -35,3 +35,15 @@ The CLI also exposes `--answer-format` and repeatable `--nudge` options. Use `--
 ## Experiments
 
 - [How does temperature affect math reasoning?](experiments/decoding/README.md) · [Experiment details](experiments/decoding/EXPERIMENTS.md)
+
+
+### Additional metrics
+
+Pass repeatable `--metric` options to select accuracy, completion length,
+truncation rate or reasoning length. The reasoning-length measurement requests
+log probabilities and reports unavailable when the token trace cannot be aligned.
+Pass@k reporting remains available independently.
+
+```sh
+python -m tinker_workflows.evaluation.evaluate --benchmark gsm8k --model "$MODEL"     --metric completion_tokens --metric reasoning_tokens --metric truncation_rate
+```

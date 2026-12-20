@@ -18,6 +18,7 @@ from transformers import AutoTokenizer
 from tinker_workflows.data.benchmarks import BENCHMARKS, default_answer_format, load_benchmark, load_jsonl
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.decoding import make_response_decoder
+from tinker_workflows.evaluation.metrics import BUILTIN_METRICS
 from tinker_workflows.evaluation.formatting import ANSWER_FORMATTERS
 from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.data.benchmarks import benchmark_question_formatter
@@ -55,6 +56,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
                         default="importance_sampling")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--eval-dataset", type=Path, help="Independent held-out JSONL instead of splitting the source")
+    parser.add_argument("--metric", action="append", choices=BUILTIN_METRICS, default=[],
+                        help="Additional held-out metric (repeatable)")
     parser.add_argument("--eval-examples", type=int, default=16)
     parser.add_argument("--eval-every", type=int, default=1)
     parser.add_argument("--eval-temperature", type=float, default=1.0)
@@ -62,6 +65,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--concurrency", type=int, default=16)
     parser.add_argument("--output", type=Path, help="Also write step metrics to a new JSONL file")
     args = parser.parse_args(argv)
+    if len(set(args.metric)) != len(args.metric):
+        parser.error("Each --metric may be supplied once.")
     args.answer_format = args.answer_format or default_answer_format(args.benchmark)
     if args.dataset and (args.level is not None or args.split):
         parser.error("--split and --level require --benchmark")
@@ -116,7 +121,8 @@ async def run(args: argparse.Namespace) -> None:
     )
     with args.output.open("x") if args.output else nullcontext() as output:
         async with TinkerManagedBackend.lora(backend_config).open() as backend:
-            trainer = SyncRLTrainer(backend, config, evaluation, renderer, tokenizer, decode)
+            trainer = SyncRLTrainer(backend, config, evaluation, renderer, tokenizer, decode,
+                                    metrics=[BUILTIN_METRICS[name] for name in args.metric])
             async with aclosing(trainer.train(train_problems, eval_problems)) as steps:
                 async for metrics in steps:
                     line = json.dumps(asdict(metrics), allow_nan=False)

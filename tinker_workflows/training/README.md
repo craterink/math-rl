@@ -104,3 +104,25 @@ Compose the four stages as needed. For instance, collect teacher traces once
 and pass the labeled problems to `distill_student()` for subsequent student runs.
 Callers can also construct labeled problems directly. The result contains final
 and best student checkpoint paths, training metrics, and development scores.
+
+### Additional evaluation metrics
+
+Both trainers accept a sequence of named metrics, computed from held-out
+rollouts and exposed through `EvaluationEvent.metrics` and
+`StepMetrics.eval_metrics`. Accuracy remains separately available.
+
+```python
+from tinker_workflows.evaluation.metrics import CompletionLength, PredicateMetric, TruncationRate
+
+metrics = [
+    CompletionLength(),
+    TruncationRate(),
+    PredicateMetric("explicit_pass", lambda sample: sample.response.strip() == "PASS"),
+]
+trainer = SyncRLTrainer(backend, config, evaluation, renderer, tokenizer, decode, metrics=metrics)
+```
+
+The training CLI accepts repeatable `--metric` options for the built-in metrics.
+A metric summary reports the mean over available responses and the denominator.
+Reasoning length is unavailable when the sampling path does not report a measured
+reasoning-token count. Such values are excluded, rather than treated as zero.

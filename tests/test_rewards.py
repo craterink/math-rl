@@ -6,7 +6,7 @@ from typing import cast
 
 from tinker_workflows.data.problem import FreeResponseProblem
 from tinker_workflows.evaluation.observations import ResponseObservation
-from tinker_workflows.training.rewards import CorrectnessReward, RewardFunction
+from tinker_workflows.training.rewards import ConditionalReward, CorrectnessReward, WeightedReward, RewardFunction
 
 
 def observation(correct=True, response="yes", tokens=4):
@@ -52,3 +52,22 @@ class RewardTests(unittest.TestCase):
         rollouts = (Rollout([2], [-1.0], "stop"), Rollout([4], [-1.0], "stop"))
         examples = trainer._training_examples([RolloutGroup(problem, [0], rollouts)])
         self.assertEqual([tuple(row.advantages) for row in examples], [(-1.0,), (1.0,)])
+
+    def test_composition(self):
+        constant = CallableReward(lambda _: 0.25)
+        function = ConditionalReward(lambda sample: sample.response == "yes", CorrectnessReward(), constant)
+        self.assertEqual(function(observation()), 1)
+        self.assertEqual(function(observation(response="no")), 0.25)
+        reward = WeightedReward(((2, function), (-1, constant)))
+        self.assertEqual(reward(observation()), 1.75)
+        with self.assertRaises(ValueError):
+            WeightedReward(())
+
+    def test_composed_rewards_reject_nonfinite_scores(self):
+        invalid = CallableReward(lambda _: float("nan"))
+        conditional = ConditionalReward(lambda sample: sample.correct, CorrectnessReward(), invalid)
+        self.assertEqual(conditional(observation()), 1)
+        with self.assertRaises(ValueError):
+            conditional(observation(False))
+        with self.assertRaises(ValueError):
+            WeightedReward(((1e308, CallableReward(lambda _: 2.0)),))(observation())

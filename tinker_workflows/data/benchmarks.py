@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import math
 from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
-from .problem import FreeResponseProblem, Problem as Problem
-from tinker_workflows.evaluation.question_formatting import FreeResponseQuestionFormatter, QuestionFormatter
+from .problem import FreeResponseProblem, MCProblem, Problem as Problem
+from tinker_workflows.evaluation.question_formatting import FreeResponseQuestionFormatter, MultipleChoiceQuestionFormatter, QuestionFormatter
 
 
 @dataclass(frozen=True)
@@ -57,8 +57,18 @@ BENCHMARKS = {
 LEVEL_BENCHMARKS = tuple(name for name, spec in BENCHMARKS.items() if spec.supports_level)
 
 
-def benchmark_question_formatter(name: str | None) -> QuestionFormatter:
-    return BENCHMARKS[name].question_formatter if name is not None else FreeResponseQuestionFormatter()
+def benchmark_question_formatter(
+    name: str | None, *, problems: Sequence[Problem] = (), choice_labels: str | None = None,
+) -> QuestionFormatter:
+    formatter = BENCHMARKS[name].question_formatter if name is not None else FreeResponseQuestionFormatter()
+    has_choices = any(isinstance(problem, MCProblem) for problem in problems)
+    if has_choices and any(not isinstance(problem, MCProblem) for problem in problems):
+        raise ValueError("Use a single problem type per dataset.")
+    if not isinstance(formatter, MultipleChoiceQuestionFormatter) and (choice_labels is not None or has_choices):
+        formatter = MultipleChoiceQuestionFormatter()
+    if choice_labels is not None and isinstance(formatter, MultipleChoiceQuestionFormatter):
+        formatter = replace(formatter, option_labels=choice_labels)
+    return formatter
 
 
 def default_answer_format(name: str | None) -> str:
@@ -80,7 +90,10 @@ def load_jsonl(path: Path) -> list[Problem]:
     for line in path.read_text().splitlines():
         if not line.strip():
             continue
-        row = FreeResponseProblem.from_dict(json.loads(line))
+        value = json.loads(line)
+        problem_type = (MCProblem if isinstance(value, dict) and ("choices" in value or "correct_choice_index" in value)
+                        else FreeResponseProblem)
+        row = problem_type.from_dict(value)
         index = row.eval_index
         if index in ids:
             raise ValueError("Every row needs a unique integer eval_index.")

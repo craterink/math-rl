@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from transformers import PreTrainedTokenizerBase
 
 from tinker_workflows.data.benchmarks import Problem
+from tinker_workflows.data.splitting import validate_disjoint
 from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.training.backend import PolicyRef, RLBackend, SamplingParams, TrainingExample
 from tinker_workflows.training.configs import EvalConfig, TrainerConfig
@@ -124,5 +125,4 @@ def _validate_training_sets(
 ) -> None:
     if len(train_problems) < config.steps * config.groups_per_step or not eval_problems:
         raise ValueError("Supply enough training problems for every batch and at least one held-out problem.")
-    if {row.question for row in train_problems} & {row.question for row in eval_problems}:
-        raise ValueError("Training and held-out questions must be disjoint.")
+    validate_disjoint(train_problems, eval_problems)

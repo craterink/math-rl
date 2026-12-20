@@ -42,6 +42,7 @@ class Problem(ABC):
     level: int | None = None
     subject: str | None = None
     explanation: str | None = None
+    group_id: str | None = None
     extra_fields: dict[str, object] = field(default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:
@@ -51,6 +52,8 @@ class Problem(ABC):
             raise ValueError("Every problem needs a nonempty question.")
         if self.explanation is not None and not isinstance(self.explanation, str):
             raise ValueError("A problem explanation must be a string.")
+        if self.group_id is not None and (not isinstance(self.group_id, str) or not self.group_id.strip()):
+            raise ValueError("A group_id must be a nonempty string.")
 
     @abstractmethod
     def grade(self, answer: ParsedAnswer) -> bool:
@@ -75,6 +78,8 @@ class Problem(ABC):
             raise ValueError("Every problem needs an eval_index and question.")
         if "explanation" in value and not isinstance(value["explanation"], str):
             raise ValueError("A problem explanation must be a string.")
+        if "group_id" in value and (not isinstance(value["group_id"], str) or not value["group_id"].strip()):
+            raise ValueError("A group_id must be a nonempty string.")
         problem_fields = [item for item in fields(cls) if item.name != "extra_fields"]
         missing = [item.name for item in problem_fields
                    if item.default is MISSING and item.default_factory is MISSING and item.name not in value]

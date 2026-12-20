@@ -11,6 +11,20 @@ from . import math, multi_domain
 from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
 from .problem import FreeResponseProblem, MCProblem, Problem as Problem
 from tinker_workflows.evaluation.question_formatting import FreeResponseQuestionFormatter, MultipleChoiceQuestionFormatter, QuestionFormatter
+from .splitting import split_problems
+
+
+@dataclass(frozen=True)
+class ValidationSplit:
+    """Reserve a fixed number of questions from a published source."""
+
+    size: int
+    seed: int = 42
+    source: str = "train"
+
+    def __post_init__(self) -> None:
+        if self.size < 1 or not self.source or self.source == "validation":
+            raise ValueError("Virtual validation requires a positive size and a distinct source")
 
 
 @dataclass(frozen=True)
@@ -22,6 +36,23 @@ class Benchmark:
     supports_level: bool = False
     supports_subjects: bool = False
     question_formatter: QuestionFormatter = FreeResponseQuestionFormatter()
+    validation: ValidationSplit | None = None
+    published_splits: tuple[str, ...] = ()
+
+    @property
+    def splits(self) -> tuple[str, ...]:
+        published = self.published_splits or (self.default_split,)
+        return (*published, "validation") if self.validation else published
+
+    @property
+    def training_split(self) -> str | None:
+        if self.validation:
+            return self.validation.source
+        return next((s for s in ("train", "dev") if s in self.splits), None)
+
+    def __post_init__(self) -> None:
+        if self.validation and ("validation" in self.published_splits or self.validation.source not in self.splits):
+            raise ValueError("Virtual validation requires a published source and no published validation split")
 
     def load(
         self, split: str | None = None, *, level: int | None = None, subjects: Sequence[str] | None = None,
@@ -30,12 +61,24 @@ class Benchmark:
             raise ValueError(f"{self.name} does not support filtering by level")
         if subjects and not self.supports_subjects:
             raise ValueError(f"{self.name} does not support filtering by subject")
-        # Apply level before MATH deduplication, as in the direct loaders.
-        kwargs = {"level": level} if level is not None else {}
-        rows = self.loader(split or self.default_split, **kwargs)
+        name = split or self.default_split
+        if name not in self.splits:
+            raise ValueError(f"{self.name} has no {name!r} split. Available splits: {self.splits}")
+        spec = self.validation
+        if spec and name in (spec.source, "validation"):
+            # Partition the complete source before any experiment-specific filters.
+            source = self.loader(spec.source)
+            train, held_out = split_problems(source, eval_examples=spec.size, seed=spec.seed)
+            rows = held_out if name == "validation" else train
+            if level is not None:
+                rows = [row for row in rows if row.level == level]
+        else:
+            kwargs = {"level": level} if level is not None else {}
+            rows = self.loader(name, **kwargs)
+            source = rows
         if subjects:
             selected = set(subjects)
-            missing = selected.difference(row.subject for row in rows)
+            missing = selected.difference(row.subject for row in source)
             if missing:
                 raise ValueError(f"Unknown subjects for {self.name}: {sorted(missing)}")
             rows = [row for row in rows if row.subject in selected]
@@ -44,16 +87,18 @@ class Benchmark:
 
 BENCHMARKS = {
     spec.name: spec for spec in (
-        Benchmark("gsm8k", load_gsm8k, "test"),
+        Benchmark("gsm8k", load_gsm8k, "test", validation=ValidationSplit(500), published_splits=("train", "test")),
         Benchmark("math500", load_math500, "test", supports_level=True, supports_subjects=True),
         Benchmark("aime2025", load_aime2025, "train"),
-        Benchmark("math_lighteval", load_math_lighteval, "train", supports_level=True, supports_subjects=True),
+        Benchmark("math_lighteval", load_math_lighteval, "train", supports_level=True, supports_subjects=True,
+                  validation=ValidationSplit(500), published_splits=("train", "test")),
         Benchmark("gsm8k_platinum", math.load_gsm8k_platinum, "test"),
         Benchmark("amc", math.load_amc, "train"),
         Benchmark("olympiadbench", math.load_olympiadbench, "train", supports_subjects=True),
         Benchmark("omni_math", math.load_omni_math, "test", supports_subjects=True),
         Benchmark("mmlu", multi_domain.load_mmlu, "test", "choice", supports_subjects=True,
-                  question_formatter=MultipleChoiceQuestionFormatter()),
+                  question_formatter=MultipleChoiceQuestionFormatter(),
+                  published_splits=("dev", "auxiliary_train", "validation", "test")),
     )
 }
 LEVEL_BENCHMARKS = tuple(name for name, spec in BENCHMARKS.items() if spec.supports_level)

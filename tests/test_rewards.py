@@ -6,7 +6,7 @@ from typing import cast
 
 from tinker_workflows.data.problem import FreeResponseProblem
 from tinker_workflows.evaluation.observations import ResponseObservation
-from tinker_workflows.training.rewards import ConditionalReward, CorrectnessReward, WeightedReward, RewardFunction
+from tinker_workflows.training.rewards import ConditionalReward, CorrectnessReward, LengthPenalty, TextMatchReward, WeightedReward, RewardFunction
 
 
 def observation(correct=True, response="yes", tokens=4):
@@ -71,3 +71,9 @@ class RewardTests(unittest.TestCase):
             conditional(observation(False))
         with self.assertRaises(ValueError):
             WeightedReward(((1e308, CallableReward(lambda _: 2.0)),))(observation())
+
+    def test_behavior_rewards(self):
+        match = TextMatchReward(lambda text: text.strip() == "PASS")
+        self.assertEqual(match(observation(response="PASS")), 1)
+        self.assertEqual(match(observation(response="PASS later")), 0)
+        self.assertEqual(LengthPenalty(0.1)(observation(tokens=5)), -0.5)

@@ -48,3 +48,27 @@ class WeightedReward(RewardFunction):
 
     def _reward(self, observation: ResponseObservation) -> float:
         return sum(weight * function(observation) for weight, function in self.terms)
+
+
+@dataclass(frozen=True)
+class TextMatchReward(RewardFunction):
+    """Score an experiment-defined predicate over visible response text."""
+
+    predicate: Callable[[str], bool]
+
+    def _reward(self, observation: ResponseObservation) -> float:
+        return float(self.predicate(observation.response))
+
+
+@dataclass(frozen=True)
+class LengthPenalty(RewardFunction):
+    """Penalize each generated completion token."""
+
+    per_token: float
+
+    def __post_init__(self) -> None:
+        if not isfinite(self.per_token) or self.per_token < 0:
+            raise ValueError("The penalty per token must be finite and nonnegative.")
+
+    def _reward(self, observation: ResponseObservation) -> float:
+        return -self.per_token * observation.completion_tokens

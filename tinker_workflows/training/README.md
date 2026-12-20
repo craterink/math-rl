@@ -12,6 +12,32 @@ The CLI's `--learning-rate` sets AdamW's step size. Python callers can pass `Opt
 
 The default `GroupRelativeStrategy` centers rewards within each rollout group. Pass an [`RLStrategy`](rl_strategies.py) as `SyncRLTrainer(..., strategy=...)` to assign different per-token advantages.
 
+
+### Custom rewards
+
+Pass a reward function to `SyncRLTrainer(..., reward=...)` to change the
+training objective. Held-out accuracy still uses correctness.
+
+For a custom objective, subclass `RewardFunction` and implement
+`_reward(self, observation)`. Calling `reward(observation)` converts the score
+to a float and rejects nonfinite values.
+
+```python
+from tinker_workflows.training.rewards import (
+    ConditionalReward, CorrectnessReward, LengthPenalty, TextMatchReward, WeightedReward,
+)
+
+reward = ConditionalReward(
+    condition=lambda sample: "math" in (sample.problem.subject or ""),
+    when_true=TextMatchReward(lambda text: text.strip() == "PASS"),
+    when_false=CorrectnessReward(),
+)
+reward = WeightedReward(((1.0, reward), (1.0, LengthPenalty(0.0001))))
+```
+
+The text predicate and subject selection are experiment-specific. The length
+penalty uses all generated tokens, including any reasoning and trailing tokens.
+
 Choose a built-in Tinker loss by name with `TinkerLoRABackendConfig.loss`.
 
 Python callers can use an open backend directly:

@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 
 from tinker_workflows.data.benchmarks import benchmark_question_formatter, load_jsonl
 from tinker_workflows.data.problem import FreeResponseProblem, MCProblem
-from tinker_workflows.evaluation.question_formatting import FreeResponseQuestionFormatter, MultipleChoiceQuestionFormatter
+from tinker_workflows.evaluation.question_formatting import FreeResponseQuestionFormatter, MultipleChoiceQuestionFormatter, configure_question_formatter
 
 
 class ChoiceIntegrationTests(unittest.TestCase):
@@ -22,13 +22,20 @@ class ChoiceIntegrationTests(unittest.TestCase):
                     load_jsonl(path)
         self.assertIs(type(benchmark_question_formatter("gsm8k")), FreeResponseQuestionFormatter)
         self.assertIs(type(benchmark_question_formatter(None)), FreeResponseQuestionFormatter)
-        self.assertIs(type(benchmark_question_formatter(None, problems=[row])), MultipleChoiceQuestionFormatter)
-        formatter = benchmark_question_formatter(None, problems=[row], choice_labels="12")
+        formatter = configure_question_formatter(benchmark_question_formatter(None), "multiple-choice", "12")
+        self.assertIsInstance(formatter, MultipleChoiceQuestionFormatter)
         self.assertEqual(formatter.parse_answer(row, "2"), {"kind": "multiple_choice", "index": 1})
         self.assertIsNone(formatter.parse_answer(row, "B"))
 
     def test_mixed_problem_types_are_rejected(self):
         free = FreeResponseProblem(eval_index=0, question="Q", gold_answer="1")
         mc = MCProblem(eval_index=1, question="Q", choices=["x", "y"], correct_choice_index=0)
-        with self.assertRaisesRegex(ValueError, "single problem type"):
-            benchmark_question_formatter(None, problems=[free, mc])
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "mixed.jsonl"
+            path.write_text("\n".join(json.dumps(row.to_dict()) for row in (free, mc)))
+            with self.assertRaisesRegex(ValueError, "single problem type"):
+                load_jsonl(path)
+
+    def test_choice_label_override_requires_multiple_choice(self):
+        with self.assertRaisesRegex(ValueError, "requires a multiple-choice"):
+            configure_question_formatter(benchmark_question_formatter("gsm8k"), choice_labels="12")

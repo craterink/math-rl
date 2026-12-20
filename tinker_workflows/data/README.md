@@ -24,7 +24,9 @@ Training and evaluation select the answer format automatically. The last line
 must contain only the option label. The answer formatter extracts it,
 the formatted question maps it to a canonical choice index, and
 The problem's `grade()` method compares that index to the problem target. Evaluation skips the default math example.
-Override with `--answer-format` and `--few-shot` as needed.
+Override with `--answer-format` and `--few-shot` as needed. For a custom multiple-choice
+JSONL dataset, pass `--question-format multiple-choice` and choose an answer
+format independently (for example, `--answer-format choice`).
 
 Each entry in `BENCHMARKS` describes a loader, its default split, answer format
 and supported filters. For example, `BENCHMARKS["math500"].load(subjects=["Algebra"])`

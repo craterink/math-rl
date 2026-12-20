@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from string import ascii_uppercase
 from tinker_workflows.data.problem import FreeResponseProblem, MCProblem, ParsedAnswer, ParsedChoiceAnswer, ParsedFreeResponseAnswer, Problem
 
@@ -70,3 +70,20 @@ class MultipleChoiceQuestionFormatter(QuestionFormatter):
         if len(labels) < count or len(set(labels)) != len(labels) or any(c.isspace() for c in labels):
             raise ValueError("Expected enough unique, non-whitespace labels for the choices")
         return labels[:count]
+
+
+QUESTION_FORMATTERS: dict[str, QuestionFormatter] = {
+    "free-response": FreeResponseQuestionFormatter(),
+    "multiple-choice": MultipleChoiceQuestionFormatter(),
+}
+
+
+def configure_question_formatter(
+    default: QuestionFormatter, name: str | None = None, choice_labels: str | None = None,
+) -> QuestionFormatter:
+    formatter = QUESTION_FORMATTERS[name] if name is not None else default
+    if choice_labels is None:
+        return formatter
+    if not isinstance(formatter, MultipleChoiceQuestionFormatter):
+        raise ValueError("--choice-labels requires a multiple-choice question formatter.")
+    return replace(formatter, option_labels=choice_labels)

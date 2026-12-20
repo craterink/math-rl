@@ -20,6 +20,7 @@ from tinker_workflows.training.hooks import (
     TrainerHooks,
     TrainingRolloutEvent,
 )
+from tinker_workflows.training.rewards import CorrectnessReward, RewardFunction
 from tinker_workflows.training.rl_loss import RLLossName, RLUpdate
 from tinker_workflows.training.rl_strategies import GroupRelativeStrategy, RLStrategy, assign_advantages
 
@@ -37,6 +38,7 @@ class SyncRLTrainer:
         decode: Callable[[list[int]], str],
         *,
         strategy: RLStrategy | None = None,
+        reward: RewardFunction | None = None,
         loss: RLLossName | None = None,
     ) -> None:
         self.backend = backend
@@ -47,6 +49,7 @@ class SyncRLTrainer:
         self.decode = decode
         self._evaluator = PolicyEvaluator(renderer, tokenizer, decode)
         self.strategy = strategy if strategy is not None else GroupRelativeStrategy()
+        self.reward = reward if reward is not None else CorrectnessReward()
         self.rl_loss: RLLossName = self.backend.default_rl_loss if loss is None else loss
         self._hooks = TrainerHooks()
         stop = self._evaluator.stop_tokens
@@ -70,7 +73,8 @@ class SyncRLTrainer:
     def _training_examples(self, groups: Sequence[RolloutGroup]) -> list[TrainingExample]:
         examples: list[TrainingExample] = []
         for group in groups:
-            rewards = tuple(float(self._evaluator.correct(group.problem, rollout)) for rollout in group.completions)
+            rewards = tuple(self.reward(self._evaluator.observe(group.problem, rollout))
+                            for rollout in group.completions)
             completions = tuple(rollout.tokens for rollout in group.completions)
             advantages = assign_advantages(self.strategy, rewards, completions)
             if not any(any(row) for row in advantages):

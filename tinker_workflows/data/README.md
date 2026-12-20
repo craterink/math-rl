@@ -21,3 +21,10 @@ textual answers may require manual review. Scores are not official leaderboard r
 Each entry in `BENCHMARKS` describes a loader, its default split, answer format
 and supported filters. For example, `BENCHMARKS["math500"].load(subjects=["Algebra"])`
 selects rows by exact subject while preserving source indices.
+
+## Problem objects
+
+`Problem` is an abstract dataclass. `FreeResponseProblem` holds the string
+`gold_answer` and implements `grade()`. Use `FreeResponseProblem.from_dict(row)` and
+`problem.to_dict()` to read and write the existing JSONL schema, including
+additional dataset metadata.

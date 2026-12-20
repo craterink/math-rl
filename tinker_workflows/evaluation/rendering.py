@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, NotRequired, TypedDict
 
-from tinker_workflows.data.benchmarks import Problem
+from tinker_workflows.data.problem import Problem
 
 from .formatting import AnswerFormatter
 from .question_formatting import FormattedQuestion, QuestionFormatter
@@ -28,9 +28,9 @@ class MessageRenderer:
     def format_question(self, problem: Problem) -> FormattedQuestion:
         return self.question_formatter.format_question(problem)
 
-    def grade(self, problem: Problem | FormattedQuestion, text: str) -> tuple[str | None, bool]:
-        question = problem if isinstance(problem, FormattedQuestion) else self.format_question(problem)
-        return self.answer_formatter.grade(text, question.expected_answer)
+    def grade(self, problem: Problem, text: str) -> tuple[str | None, bool]:
+        answer = self.answer_formatter.extract_answer(text)
+        return answer, problem.grade(answer)
 
     def render(self, problem: Problem | FormattedQuestion | str) -> list[Message]:
         if isinstance(problem, str):

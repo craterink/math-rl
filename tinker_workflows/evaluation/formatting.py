@@ -1,4 +1,4 @@
-"""Answer instructions, extraction, and grading for math reasoning."""
+"""Answer instructions and extraction for benchmark responses."""
 
 from __future__ import annotations
 
@@ -6,15 +6,11 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable
 from typing import ClassVar
 
-from math_verify import parse, verify
-
-
-def matches(answer: str | None, gold: str) -> bool:
-    return bool(answer is not None and verify(parse(f"${gold}$"), parse(f"${answer}$")))
+from tinker_workflows.data.problem import matches_math
 
 
 class AnswerFormatter(ABC):
-    """Describe an answer format and grade answers extracted from it."""
+    """Describe an answer format and extract answers from visible responses."""
 
     prompt_suffix: ClassVar[str]
     answer_separator: ClassVar[str] = "\n"
@@ -26,10 +22,6 @@ class AnswerFormatter(ABC):
 
     def format_answer(self, answer: str) -> str:
         return answer
-
-    def grade(self, text: str, gold: str) -> tuple[str | None, bool]:
-        answer = self.extract_answer(text)
-        return answer, matches(answer, gold)
 
     def first_correct_end(self, text: str, gold: str) -> int | None:
         """Return the end of the first correct answer, if timing is supported."""
@@ -84,7 +76,7 @@ class BoxedAnswerFormatter(AnswerFormatter):
         start = 0
         while (start := text.find(self._box_start, start)) >= 0:
             _, end = self._box_at(text, start)
-            if end is not None and matches(self.extract_answer(text[:end]), gold):
+            if end is not None and matches_math(self.extract_answer(text[:end]), gold):
                 return end
             start += len(self._box_start)
         return None
@@ -109,4 +101,7 @@ class FinalLineAnswerFormatter(AnswerFormatter):
 
 BOXED = BoxedAnswerFormatter()
 FINAL_LINE = FinalLineAnswerFormatter()
-ANSWER_FORMATTERS: dict[str, AnswerFormatter] = {"boxed": BOXED, "final-line": FINAL_LINE}
+ANSWER_FORMATTERS: dict[str, AnswerFormatter] = {
+    "boxed": BOXED,
+    "final-line": FINAL_LINE,
+}

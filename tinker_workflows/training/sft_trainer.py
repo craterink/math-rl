@@ -79,7 +79,7 @@ class SupervisedTrainer:
     ) -> AsyncIterator[StepMetrics]:
         if not batches or not all(batches) or not held_out:
             raise ValueError("Supply nonempty supervised batches and held-out problems.")
-        if {row.problem["question"] for batch in batches for row in batch} & {row["question"] for row in held_out}:
+        if {row.problem.question for batch in batches for row in batch} & {row.question for row in held_out}:
             raise ValueError("Training and held-out questions must be disjoint.")
 
         policy = self.backend.current_policy

@@ -10,6 +10,7 @@ from typing import Any, cast
 from transformers import PreTrainedTokenizerBase
 
 from tinker_workflows.data.benchmarks import Problem
+from tinker_workflows.evaluation.observations import ResponseObservation
 from tinker_workflows.evaluation.rendering import Message, MessageRenderer
 
 from .backend import PolicyRef, PolicySampler, Rollout, SamplingParams
@@ -39,7 +40,6 @@ class PolicyEvaluator:
     renderer: MessageRenderer
     tokenizer: PreTrainedTokenizerBase
     decode: Callable[[list[int]], str]
-    grade: Callable[[Problem, Rollout], bool] | None = None
     chat_template_kwargs: Mapping[str, object] = field(default_factory=dict)
 
     @property
@@ -70,10 +70,13 @@ class PolicyEvaluator:
             for problem, prompt, group in zip(problems, prompts, groups, strict=True)
         ]
 
+    def observe(self, problem: Problem, rollout: Rollout) -> ResponseObservation:
+        response = self.decode(rollout.tokens)
+        answer, correct = self.renderer.grade(problem, response)
+        return ResponseObservation(problem, response, answer, correct, len(rollout.tokens), rollout.stop_reason)
+
     def correct(self, problem: Problem, rollout: Rollout) -> bool:
-        if self.grade is not None:
-            return self.grade(problem, rollout)
-        return self.renderer.grade(problem, self.decode(rollout.tokens))[1]
+        return self.observe(problem, rollout).correct
 
     async def evaluate(
         self, sampler: PolicySampler, policy: PolicyRef, problems: Sequence[Problem], parameters: SamplingParams,

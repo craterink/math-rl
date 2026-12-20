@@ -40,6 +40,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--response-start", help="Require this marker and grade text after its last occurrence",
     )
     parser.add_argument("--response-end", help="Stop grading at this marker")
+    parser.add_argument("--choice-labels", help="Override the displayed option labels")
     parser.add_argument("--answer-format", choices=ANSWER_FORMATTERS)
     parser.add_argument("--few-shot", default="off", metavar="NAME|off|FILE")
     parser.add_argument("--nudge", action="append", default=[])
@@ -106,7 +107,9 @@ async def run(args: argparse.Namespace) -> None:
         raise ValueError("Requested more training questions than remain after the held-out split.")
 
     formatter = ANSWER_FORMATTERS[args.answer_format]
-    questions = benchmark_question_formatter(args.benchmark)
+    questions = benchmark_question_formatter(
+        args.benchmark, problems=[*train_problems, *eval_problems], choice_labels=args.choice_labels,
+    )
     renderer = MessageRenderer(formatter, few_shot=load_few_shot(args.few_shot, Path.cwd(), formatter, questions),
                                nudges=args.nudge, question_formatter=questions)
     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer or args.model.split(":", 1)[0])

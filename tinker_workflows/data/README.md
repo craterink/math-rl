@@ -18,6 +18,14 @@ Reserve validation and test problems for evaluation.
 OlympiadBench and Omni-MATH use the framework's existing math grader. Symbolic or
 textual answers may require manual review. Scores are not official leaderboard results.
 
+## Multiple choice
+
+Training and evaluation select the answer format automatically. The last line
+must contain only the option label. The answer formatter extracts it,
+the formatted question maps it to a canonical choice index, and
+The problem's `grade()` method compares that index to the problem target. Evaluation skips the default math example.
+Override with `--answer-format` and `--few-shot` as needed.
+
 Each entry in `BENCHMARKS` describes a loader, its default split, answer format
 and supported filters. For example, `BENCHMARKS["math500"].load(subjects=["Algebra"])`
 selects rows by exact subject while preserving source indices.

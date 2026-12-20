@@ -34,6 +34,7 @@ class Problem(ABC):
     level: int | None = None
     subject: str | None = None
     explanation: str | None = None
+    cohort: str | None = None
     extra_fields: dict[str, object] = field(default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:

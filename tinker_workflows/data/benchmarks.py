@@ -7,7 +7,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from . import general_reasoning, math, multi_domain
+from . import general_reasoning, math, multi_domain, science
 from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
 from .problem import MCProblem, Problem as Problem
 from tinker_workflows.evaluation.question_formatting import MultipleChoiceQuestionFormatter, QuestionFormatter
@@ -59,6 +59,10 @@ BENCHMARKS = {
         Benchmark("bbh_logical_deduction_seven_objects", general_reasoning.load_logical_deduction_seven_objects,
                   "test", "choice", question_formatter=MultipleChoiceQuestionFormatter(
                       separator="\nOptions:\n", option_template="({label}) {choice}")),
+        Benchmark("gpqa_diamond", science.load_gpqa_diamond, "test", "choice",
+                  question_formatter=MultipleChoiceQuestionFormatter(option_template="({label}) {choice}")),
+        Benchmark("biology", science.load_biology, "test", "choice",
+                  question_formatter=MultipleChoiceQuestionFormatter("123456789", separator="\n")),
     )
 }
 LEVEL_BENCHMARKS = tuple(name for name, spec in BENCHMARKS.items() if spec.supports_level)

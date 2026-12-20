@@ -12,6 +12,7 @@ class MathTests(unittest.TestCase):
         self.assertEqual(spec.load(level=2, subjects=["Algebra"])[0].gold_answer, "3")
         self.assertEqual(load.call_args.kwargs["split"], "test")
         self.assertEqual(spec.load(level=1), [])
+        self.assertEqual(BENCHMARKS["biology"].answer_format, "choice")
 
     def test_level_filter(self):
         with self.assertRaises(ValueError):
@@ -52,3 +53,24 @@ class ReasoningTests(unittest.TestCase):
         self.assertEqual(row.question, "Q")
         with self.assertRaises(ValueError):
             load_benchmark("bbh_date_understanding", "train")
+
+
+class ScienceTests(unittest.TestCase):
+    @patch("tinker_workflows.data.science.read_verified")
+    def test_gpqa_permutation(self, read):
+        read.return_value = (
+            "Question,Correct Answer,Incorrect Answer 1,Incorrect Answer 2,Incorrect Answer 3\n"
+            "Q,yes,x,y,z\n"
+        )
+        row, = load_benchmark("gpqa_diamond")
+        self.assertEqual(row.choices[row.correct_choice_index], "yes")
+        self.assertEqual([row], load_benchmark("gpqa_diamond"))
+
+    def test_biology_pairs(self):
+        rows = load_benchmark("biology")
+        self.assertEqual(len(rows), 64)
+        for i in range(0, 64, 4):
+            group = rows[i:i+4]
+            self.assertEqual(len({row.get("pair") for row in group}), 1)
+            self.assertEqual(len({row.correct_choice_index for row in group}), 1)
+            self.assertEqual({row.cohort for row in group}, {"both", "6", "7", "neither"})

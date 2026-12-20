@@ -28,3 +28,10 @@ selects rows by exact subject while preserving source indices.
 `gold_answer` and implements `grade()`. Use `FreeResponseProblem.from_dict(row)` and
 `problem.to_dict()` to read and write the existing JSONL schema, including
 additional dataset metadata.
+
+## Multiple-choice problems
+
+`MCProblem` stores a question stem, ordered `choices`, and zero-based
+`correct_choice_index`. Its `grade()` compares a parsed choice index with
+the correct option. Use `problem.permute_choices(order)` to reorder options
+while keeping the answer's position correct.

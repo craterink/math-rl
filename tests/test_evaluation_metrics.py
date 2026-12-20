@@ -48,3 +48,22 @@ class MetricTests(unittest.TestCase):
             "truncation_rate": MetricSummary(0.5, 2),
             "refusal": MetricSummary(0.5, 2),
         })
+
+    def test_policy_summary(self):
+        from typing import cast
+        from types import SimpleNamespace
+        from transformers import PreTrainedTokenizerBase
+        from tinker_workflows.evaluation.formatting import FINAL_LINE
+        from tinker_workflows.evaluation.rendering import MessageRenderer
+        from tinker_workflows.training.backend import Rollout
+        from tinker_workflows.training.evaluation import PolicyEvaluator, RolloutGroup
+
+        tokenizer = cast(PreTrainedTokenizerBase, SimpleNamespace(eos_token_id=None))
+        evaluator = PolicyEvaluator(MessageRenderer(FINAL_LINE), tokenizer, lambda tokens: str(tokens[0]))
+        rollouts = (Rollout([1], [-1.0], "stop"), Rollout([2, 3], [-1.0, -1.0], "length"))
+        group = RolloutGroup(observation().problem, [0], rollouts)
+        self.assertEqual(evaluator.summarize([group], [Accuracy(), CompletionLength(), TruncationRate()]), {
+            "accuracy": MetricSummary(0.5, 2),
+            "completion_tokens": MetricSummary(1.5, 2),
+            "truncation_rate": MetricSummary(0.5, 2),
+        })

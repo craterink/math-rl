@@ -10,6 +10,7 @@ from typing import Any, cast
 from transformers import PreTrainedTokenizerBase
 
 from tinker_workflows.data.benchmarks import Problem
+from tinker_workflows.evaluation.metrics import EvaluationMetric, MetricSummary, summarize_metrics
 from tinker_workflows.evaluation.observations import ResponseObservation
 from tinker_workflows.evaluation.rendering import Message, MessageRenderer
 
@@ -77,6 +78,14 @@ class PolicyEvaluator:
 
     def correct(self, problem: Problem, rollout: Rollout) -> bool:
         return self.observe(problem, rollout).correct
+
+    def summarize(self, groups: Sequence[RolloutGroup], metrics: Sequence[EvaluationMetric],
+                  ) -> dict[str, MetricSummary]:
+        """Compute named metrics from already sampled rollouts."""
+        return summarize_metrics(
+            (self.observe(group.problem, rollout) for group in groups for rollout in group.completions),
+            metrics,
+        )
 
     async def evaluate(
         self, sampler: PolicySampler, policy: PolicyRef, problems: Sequence[Problem], parameters: SamplingParams,

@@ -28,6 +28,15 @@ Override with `--answer-format` and `--few-shot` as needed. For a custom multipl
 JSONL dataset, pass `--question-format multiple-choice` and choose an answer
 format independently (for example, `--answer-format choice`).
 
+`mmlu` defaults to test across all 57 subjects. Repeat `--subject` to combine
+subjects. The original split indices survive filtering.
+
+```python
+from tinker_workflows.data.benchmarks import load_benchmark
+
+questions = load_benchmark("mmlu", split="dev", subjects=["college_mathematics", "philosophy"])
+```
+
 Each entry in `BENCHMARKS` describes a loader, its default split, answer format
 and supported filters. For example, `BENCHMARKS["math500"].load(subjects=["Algebra"])`
 selects rows by exact subject while preserving source indices.

@@ -55,7 +55,7 @@ async def main(args):
                                             measure=False, reasoning_effort=effort, inspect_choice=reasoning_text)
                 visible = result.pop("visible")
                 answer, correct = renderer.grade(row, visible)
-                sample = dict(**row, **result, response=visible, answer=answer, correct=correct, thinking_mode=args.thinking)
+                sample = dict(**row.to_dict(), **result, response=visible, answer=answer, correct=correct, thinking_mode=args.thinking)
                 if args.samples_per_question > 1:
                     sample["sample_index"] = index
                 return sample

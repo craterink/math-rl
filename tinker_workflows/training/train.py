@@ -96,9 +96,9 @@ async def run(args: argparse.Namespace) -> None:
         train_problems = problems
     else:
         # Reserve all copies of held-out questions before training.
-        held_out = list({row["question"]: row for row in problems}.values())[:args.eval_examples]
-        held_questions = {row["question"] for row in held_out}
-        train_problems = [row for row in problems if row["question"] not in held_questions]
+        held_out = list({row.question: row for row in problems}.values())[:args.eval_examples]
+        held_questions = {row.question for row in held_out}
+        train_problems = [row for row in problems if row.question not in held_questions]
     eval_problems = held_out[:args.eval_examples]
     if len(eval_problems) < args.eval_examples:
         raise ValueError("Requested more held-out questions than the dataset contains.")

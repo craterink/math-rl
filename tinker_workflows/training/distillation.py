@@ -52,7 +52,7 @@ class DistillationRunner:
         """Sample one completion per distinct question and construct supervised targets."""
         unique: dict[str, Problem] = {}
         for problem in problems:
-            unique.setdefault(problem["question"], problem)
+            unique.setdefault(problem.question, problem)
 
         async with self.teacher.open() as teacher:
             groups = await self.teacher_evaluator.sample_groups(
@@ -65,8 +65,8 @@ class DistillationRunner:
                 SupervisedTarget(self.teacher_evaluator.decode(rollout.tokens))
                 if decode_target is None else decode_target(rollout.tokens)
             )
-            targets[group.problem["question"]] = target
-        return [LabeledProblem(row, targets[row["question"]]) for row in problems]
+            targets[group.problem.question] = target
+        return [LabeledProblem(row, targets[row.question]) for row in problems]
 
     def _evaluation_sampling(self, evaluator: PolicyEvaluator) -> SamplingParams:
         return SamplingParams(

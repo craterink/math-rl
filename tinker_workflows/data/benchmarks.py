@@ -6,7 +6,6 @@ import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
 
 from . import math
 from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
@@ -36,10 +35,10 @@ class Benchmark:
         rows = self.loader(split or self.default_split, **kwargs)
         if subjects:
             selected = set(subjects)
-            missing = selected.difference(row.get("subject") for row in rows)
+            missing = selected.difference(row.subject for row in rows)
             if missing:
                 raise ValueError(f"Unknown subjects for {self.name}: {sorted(missing)}")
-            rows = [row for row in rows if row.get("subject") in selected]
+            rows = [row for row in rows if row.subject in selected]
         return rows
 
 
@@ -91,7 +90,7 @@ def load_jsonl(path: Path) -> list[Problem]:
         if "explanation" in row and not isinstance(row["explanation"], str):
             raise ValueError("A problem explanation must be a string.")
         ids.add(index)
-        rows.append(cast(Problem, row))
+        rows.append(Problem.from_dict(row))
     if not rows:
         raise ValueError("The dataset is empty.")
     return rows

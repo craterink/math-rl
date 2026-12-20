@@ -21,3 +21,14 @@ textual answers may require manual review. Scores are not official leaderboard r
 Each entry in `BENCHMARKS` describes a loader, its default split, answer format
 and supported filters. For example, `BENCHMARKS["math500"].load(subjects=["Algebra"])`
 selects rows by exact subject while preserving source indices.
+
+## Structured choices
+
+The `Problem` class hierarchy exposes `grade()`, `to_dict()` and `from_dict()`. Choice rows use `MCProblem` with a stem in `question`, ordered answer text in
+`choices`, and a zero-based `correct_choice_index`. Free-response rows use
+`FreeResponseProblem` with a string `gold_answer`. The formatter owns labels
+and layout, and the index identifies the correct option even with repeated text. Use
+`row.permute_choices(order)` to move the target with its option.
+Pass the raw problem to `renderer.render(row)` and `renderer.grade(row, text)`.
+Inspect `renderer.format_question(row)` when the rendered reference is needed
+together so relabeling changes the prompt, reference and valid response range consistently.

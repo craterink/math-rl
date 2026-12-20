@@ -137,7 +137,7 @@ def few_shot_from_problems(problems: Sequence[Problem], formatter: AnswerFormatt
         question = renderer.format_question(problem)
         messages.extend(renderer.render(question))
         answer = formatter.format_answer(question.expected_answer)
-        if explanation := problem.get("explanation"):
+        if explanation := problem.explanation:
             answer = explanation + formatter.answer_separator + answer
         messages.append({"role": "assistant", "content": answer})
     return messages

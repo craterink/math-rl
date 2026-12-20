@@ -124,5 +124,5 @@ def _validate_training_sets(
 ) -> None:
     if len(train_problems) < config.steps * config.groups_per_step or not eval_problems:
         raise ValueError("Supply enough training problems for every batch and at least one held-out problem.")
-    if {row["question"] for row in train_problems} & {row["question"] for row in eval_problems}:
+    if {row.question for row in train_problems} & {row.question for row in eval_problems}:
         raise ValueError("Training and held-out questions must be disjoint.")

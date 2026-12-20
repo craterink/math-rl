@@ -19,7 +19,7 @@ TEMPERATURES = [0.7, 1.0, 1.25, 1.5, 1.75, 2.0]
 
 async def run(directory: Path, few_shot: str = "strawberry") -> None:
     examples = load_few_shot(few_shot, Path.cwd(), BOXED)
-    rows = {row["eval_index"]: row for row in load_benchmark("math500", level=5)}
+    rows = {row.eval_index: row for row in load_benchmark("math500", level=5)}
     ids = random.Random(952).sample(list(rows), 24)
     renderer = MessageRenderer(BOXED, examples)
     directory.mkdir(parents=True, exist_ok=True)

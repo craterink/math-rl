@@ -1,5 +1,5 @@
 """Question-weighted pass@k for equally sized groups of attempts."""
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from math import comb, isfinite
 from statistics import fmean, mean
@@ -46,3 +46,40 @@ def summarize_metrics(
                 values[metric.name].append(value)
     return {name: MetricSummary(fmean(scores) if scores else None, len(scores))
             for name, scores in values.items()}
+
+
+class Accuracy:
+    name = "accuracy"
+
+    def measure(self, observation: ResponseObservation) -> float:
+        return float(observation.correct)
+
+
+class CompletionLength:
+    name = "completion_tokens"
+
+    def measure(self, observation: ResponseObservation) -> float:
+        return float(observation.completion_tokens)
+
+
+class ReasoningLength:
+    name = "reasoning_tokens"
+
+    def measure(self, observation: ResponseObservation) -> float | None:
+        return observation.reasoning_tokens
+
+
+class TruncationRate:
+    name = "truncation_rate"
+
+    def measure(self, observation: ResponseObservation) -> float:
+        return float(observation.stop_reason == "length")
+
+
+@dataclass(frozen=True)
+class PredicateMetric:
+    name: str
+    predicate: Callable[[ResponseObservation], bool]
+
+    def measure(self, observation: ResponseObservation) -> float:
+        return float(self.predicate(observation))

@@ -3,7 +3,8 @@ from dataclasses import dataclass
 from collections.abc import Callable
 
 from tinker_workflows.data.problem import FreeResponseProblem
-from tinker_workflows.evaluation.metrics import MetricSummary, summarize_metrics
+from tinker_workflows.evaluation.metrics import (Accuracy, CompletionLength, MetricSummary, PredicateMetric, ReasoningLength,
+                                                TruncationRate, summarize_metrics)
 from tinker_workflows.evaluation.observations import ResponseObservation
 
 
@@ -34,3 +35,16 @@ class MetricTests(unittest.TestCase):
             summarize_metrics([observation()], [metric])
         with self.assertRaises(ValueError):
             summarize_metrics([], [metric, metric])
+
+    def test_builtin_metrics(self):
+        rows = [observation(response="PASS", tokens=10, stop="length"),
+                observation(False, response="B", tokens=20, reasoning=5)]
+        metrics = [Accuracy(), CompletionLength(), ReasoningLength(), TruncationRate(),
+                   PredicateMetric("refusal", lambda row: row.response.strip() == "PASS")]
+        self.assertEqual(summarize_metrics(rows, metrics), {
+            "accuracy": MetricSummary(0.5, 2),
+            "completion_tokens": MetricSummary(15, 2),
+            "reasoning_tokens": MetricSummary(5, 1),
+            "truncation_rate": MetricSummary(0.5, 2),
+            "refusal": MetricSummary(0.5, 2),
+        })

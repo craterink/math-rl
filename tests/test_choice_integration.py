@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 
 from tinker_workflows.data.benchmarks import benchmark_question_formatter, load_jsonl
 from tinker_workflows.data.problem import FreeResponseProblem, MCProblem
-from tinker_workflows.evaluation.question_formatting import FreeResponseQuestionFormatter, MultipleChoiceQuestionFormatter, configure_question_formatter
+from tinker_workflows.evaluation.question_formatting import FreeResponseQuestionFormatter, MultipleChoiceQuestionFormatter, QUESTION_FORMATTERS
 
 
 class ChoiceIntegrationTests(unittest.TestCase):
@@ -22,10 +22,10 @@ class ChoiceIntegrationTests(unittest.TestCase):
                     load_jsonl(path)
         self.assertIs(type(benchmark_question_formatter("gsm8k")), FreeResponseQuestionFormatter)
         self.assertIs(type(benchmark_question_formatter(None)), FreeResponseQuestionFormatter)
-        formatter = configure_question_formatter(benchmark_question_formatter(None), "multiple-choice", "12")
+        formatter = QUESTION_FORMATTERS["multiple-choice"]
         self.assertIsInstance(formatter, MultipleChoiceQuestionFormatter)
-        self.assertEqual(formatter.parse_answer(row, "2"), {"kind": "multiple_choice", "index": 1})
-        self.assertIsNone(formatter.parse_answer(row, "B"))
+        self.assertEqual(formatter.parse_answer(row, "B"), {"kind": "multiple_choice", "index": 1})
+        self.assertIsNone(formatter.parse_answer(row, "C"))
 
     def test_mixed_problem_types_are_rejected(self):
         free = FreeResponseProblem(eval_index=0, question="Q", gold_answer="1")
@@ -35,7 +35,3 @@ class ChoiceIntegrationTests(unittest.TestCase):
             path.write_text("\n".join(json.dumps(row.to_dict()) for row in (free, mc)))
             with self.assertRaisesRegex(ValueError, "single problem type"):
                 load_jsonl(path)
-
-    def test_choice_label_override_requires_multiple_choice(self):
-        with self.assertRaisesRegex(ValueError, "requires a multiple-choice"):
-            configure_question_formatter(benchmark_question_formatter("gsm8k"), choice_labels="12")

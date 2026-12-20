@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from string import ascii_uppercase
 from tinker_workflows.data.problem import FreeResponseProblem, MCProblem, ParsedAnswer, ParsedChoiceAnswer, ParsedFreeResponseAnswer, Problem
 
@@ -76,14 +76,3 @@ QUESTION_FORMATTERS: dict[str, QuestionFormatter] = {
     "free-response": FreeResponseQuestionFormatter(),
     "multiple-choice": MultipleChoiceQuestionFormatter(),
 }
-
-
-def configure_question_formatter(
-    default: QuestionFormatter, name: str | None = None, choice_labels: str | None = None,
-) -> QuestionFormatter:
-    formatter = QUESTION_FORMATTERS[name] if name is not None else default
-    if choice_labels is None:
-        return formatter
-    if not isinstance(formatter, MultipleChoiceQuestionFormatter):
-        raise ValueError("--choice-labels requires a multiple-choice question formatter.")
-    return replace(formatter, option_labels=choice_labels)

@@ -11,7 +11,7 @@ import httpx
 from tinker_workflows.data.benchmarks import BENCHMARKS, LEVEL_BENCHMARKS, Problem, default_answer_format, load_benchmark, load_jsonl
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.formatting import ANSWER_FORMATTERS
-from tinker_workflows.evaluation.question_formatting import MultipleChoiceQuestionFormatter, QUESTION_FORMATTERS, configure_question_formatter
+from tinker_workflows.evaluation.question_formatting import MultipleChoiceQuestionFormatter, QUESTION_FORMATTERS
 from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.data.benchmarks import benchmark_question_formatter
 from tinker_workflows.evaluation.metrics import pass_at_k
@@ -40,8 +40,8 @@ async def main(args):
         rows = load_jsonl(args.dataset)
     if args.limit:
         rows = rows[:args.limit]
-    questions = configure_question_formatter(
-        benchmark_question_formatter(args.benchmark), args.question_format, args.choice_labels,
+    questions = (
+        QUESTION_FORMATTERS[args.question_format] if args.question_format else benchmark_question_formatter(args.benchmark)
     )
     if args.few_shot is None:
         args.few_shot = "off" if isinstance(questions, MultipleChoiceQuestionFormatter) or args.answer_format == "choice" else "strawberry"
@@ -107,7 +107,6 @@ if __name__ == "__main__":
     parser.add_argument("--thinking", choices=("default", "on", "off"), default="default",
                         help="Request a reasoning mode on models that support it")
     parser.add_argument("--question-format", choices=QUESTION_FORMATTERS, help="Override the benchmark question format")
-    parser.add_argument("--choice-labels", help="Override the displayed option labels")
     parser.add_argument("--answer-format", choices=ANSWER_FORMATTERS)
     parser.add_argument("--nudge", action="append", default=[], help="Append a prompt instruction")
     parser.add_argument("--few-shot", metavar="NAME|off|FILE")

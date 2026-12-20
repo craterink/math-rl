@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass
 
 from tinker_workflows.data.benchmarks import Problem
+from tinker_workflows.evaluation.metrics import EvaluationMetric
 from tinker_workflows.evaluation.rendering import Message
 
 from .backend import PolicyRef, SamplingParams, TrainingBackend
@@ -51,10 +52,12 @@ class SupervisedLossEvent:
 class SupervisedTrainer:
     def __init__(
         self, backend: TrainingBackend[SupervisedUpdate], evaluator: PolicyEvaluator, evaluation: EvalConfig, *, seed: int = 0,
+        metrics: Sequence[EvaluationMetric] = (),
     ) -> None:
         self.backend = backend
         self.evaluator = evaluator
         self.evaluation = evaluation
+        self.metrics = tuple(metrics)
         self._sampling = SamplingParams(evaluation.max_tokens, evaluation.temperature, evaluator.stop_tokens, seed)
         self._after_loss = Observers[SupervisedLossEvent]()
         self._after_snapshot = Observers[SnapshotEvent]()
@@ -69,10 +72,12 @@ class SupervisedTrainer:
     def register_after_evaluation_hook(self, callback: Observer[EvaluationEvent]) -> None:
         self._after_evaluation.callbacks.append(callback)
 
-    async def _evaluate(self, step: int, policy: PolicyRef, problems: Sequence[Problem]) -> float:
+    async def _evaluate(self, step: int, policy: PolicyRef, problems: Sequence[Problem]) -> EvaluationEvent:
         groups, accuracy = await self.evaluator.evaluate(self.backend, policy, problems, self._sampling)
-        await self._after_evaluation.emit(EvaluationEvent(step, groups, accuracy))
-        return accuracy
+        report = self.evaluator.summarize(groups, self.metrics) if self.metrics else {}
+        event = EvaluationEvent(step, groups, accuracy, report)
+        await self._after_evaluation.emit(event)
+        return event
 
     async def train(
         self, batches: Sequence[Sequence[LabeledProblem]], held_out: Sequence[Problem],
@@ -84,7 +89,8 @@ class SupervisedTrainer:
 
         policy = self.backend.current_policy
         await self._after_snapshot.emit(SnapshotEvent(0, 0, self.backend.save_checkpoint))
-        yield StepMetrics(0, 0, eval_accuracy=await self._evaluate(0, policy, held_out))
+        initial = await self._evaluate(0, policy, held_out)
+        yield StepMetrics(0, 0, eval_accuracy=initial.accuracy, eval_metrics=dict(initial.metrics))
         for step, batch in enumerate(batches, 1):
             examples = [encode_supervised_example(self.evaluator, row) for row in batch]
 
@@ -94,7 +100,9 @@ class SupervisedTrainer:
             update = await self.backend.update(SupervisedUpdate("cross_entropy", examples), after_loss=report_loss)
             policy = update.policy
             await self._after_snapshot.emit(SnapshotEvent(step, step, self.backend.save_checkpoint))
-            accuracy = None
+            evaluation = None
             if step % self.evaluation.every == 0 or step == len(batches):
-                accuracy = await self._evaluate(step, policy, held_out)
-            yield StepMetrics(step, step, update.loss, accuracy)
+                evaluation = await self._evaluate(step, policy, held_out)
+            yield StepMetrics(step, step, update.loss,
+                              evaluation.accuracy if evaluation else None,
+                              dict(evaluation.metrics) if evaluation else None)

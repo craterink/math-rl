@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from transformers import PreTrainedTokenizerBase
 
 from tinker_workflows.data.benchmarks import Problem
+from tinker_workflows.evaluation.metrics import EvaluationMetric
 from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.training.backend import PolicyRef, RLBackend, SamplingParams, TrainingExample
 from tinker_workflows.training.configs import EvalConfig, TrainerConfig
@@ -38,6 +39,7 @@ class SyncRLTrainer:
         *,
         strategy: RLStrategy | None = None,
         loss: RLLossName | None = None,
+        metrics: Sequence[EvaluationMetric] = (),
     ) -> None:
         self.backend = backend
         self.config = config
@@ -48,6 +50,7 @@ class SyncRLTrainer:
         self._evaluator = PolicyEvaluator(renderer, tokenizer, decode)
         self.strategy = strategy if strategy is not None else GroupRelativeStrategy()
         self.rl_loss: RLLossName = self.backend.default_rl_loss if loss is None else loss
+        self.metrics = tuple(metrics)
         self._hooks = TrainerHooks()
         stop = self._evaluator.stop_tokens
         self._train_sampling = SamplingParams(config.max_tokens, config.temperature, stop)
@@ -80,10 +83,12 @@ class SyncRLTrainer:
                     examples.append(TrainingExample(group.prompt, rollout, assigned))
         return examples
 
-    async def _evaluate(self, step: int, policy: PolicyRef, problems: Sequence[Problem]) -> float:
+    async def _evaluate(self, step: int, policy: PolicyRef, problems: Sequence[Problem]) -> EvaluationEvent:
         groups, accuracy = await self._evaluator.evaluate(self.backend, policy, problems, self._eval_sampling)
-        await self._hooks.after_evaluation.emit(EvaluationEvent(step, groups, accuracy))
-        return accuracy
+        report = self._evaluator.summarize(groups, self.metrics) if self.metrics else {}
+        event = EvaluationEvent(step, groups, accuracy, report)
+        await self._hooks.after_evaluation.emit(event)
+        return event
 
     async def train(
         self, train_problems: Sequence[Problem], eval_problems: Sequence[Problem],
@@ -95,7 +100,8 @@ class SyncRLTrainer:
         policy = self.backend.current_policy
         optimizer_updates = 0
         await self._hooks.after_snapshot.emit(SnapshotEvent(0, 0, self.backend.save_checkpoint))
-        yield StepMetrics(step=0, optimizer_updates=0, eval_accuracy=await self._evaluate(0, policy, eval_problems))
+        initial = await self._evaluate(0, policy, eval_problems)
+        yield StepMetrics(step=0, optimizer_updates=0, eval_accuracy=initial.accuracy, eval_metrics=dict(initial.metrics))
 
         for step in range(1, config.steps + 1):
             batch = train_problems[(step - 1) * width:step * width]
@@ -113,10 +119,12 @@ class SyncRLTrainer:
                 loss = update.loss
                 optimizer_updates += 1
                 await self._hooks.after_snapshot.emit(SnapshotEvent(step, optimizer_updates, self.backend.save_checkpoint))
-            accuracy = None
+            evaluation = None
             if step % self.evaluation.every == 0 or step == config.steps:
-                accuracy = await self._evaluate(step, policy, eval_problems)
-            yield StepMetrics(step, optimizer_updates, loss, accuracy)
+                evaluation = await self._evaluate(step, policy, eval_problems)
+            yield StepMetrics(step, optimizer_updates, loss,
+                              evaluation.accuracy if evaluation else None,
+                              dict(evaluation.metrics) if evaluation else None)
 
 
 def _validate_training_sets(

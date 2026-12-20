@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from inspect import isawaitable
 from typing import Generic, TypeVar
 
+from tinker_workflows.evaluation.metrics import MetricSummary
 from tinker_workflows.training.backend import TrainingExample
 
 from tinker_workflows.training.evaluation import RolloutGroup
@@ -53,6 +54,7 @@ class EvaluationEvent:
     step: int
     groups: tuple[RolloutGroup, ...]
     accuracy: float
+    metrics: Mapping[str, MetricSummary] = field(default_factory=dict)
 
 
 class TrainerHooks:

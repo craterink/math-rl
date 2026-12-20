@@ -22,16 +22,13 @@ Each entry in `BENCHMARKS` describes a loader, its default split, answer format
 and supported filters. For example, `BENCHMARKS["math500"].load(subjects=["Algebra"])`
 selects rows by exact subject while preserving source indices.
 
-## Problem objects
+## Structured choices
 
-`Problem` is an abstract dataclass. `FreeResponseProblem` holds the string
-`gold_answer` and implements `grade()`. Use `FreeResponseProblem.from_dict(row)` and
-`problem.to_dict()` to read and write the existing JSONL schema, including
-additional dataset metadata.
-
-## Multiple-choice problems
-
-`MCProblem` stores a question stem, ordered `choices`, and zero-based
-`correct_choice_index`. Its `grade()` compares a parsed choice index with
-the correct option. Use `problem.permute_choices(order)` to reorder options
-while keeping the answer's position correct.
+The `Problem` class hierarchy exposes `grade()` and `to_dict()`. Each concrete subclass deserializes its own rows with `from_dict()`. Choice rows use `MCProblem` with a stem in `question`, ordered answer text in
+`choices`, and a zero-based `correct_choice_index`. Free-response rows use
+`FreeResponseProblem` with a string `gold_answer`. The formatter owns labels
+and layout, and the index identifies the correct option even with repeated text. Use
+`row.permute_choices(order)` to move the target with its option.
+Pass the raw problem to `renderer.render(row)` and `renderer.grade(row, text)`.
+Inspect `renderer.format_question(row)` when the rendered reference is needed
+together so relabeling changes the prompt, reference and valid response range consistently.

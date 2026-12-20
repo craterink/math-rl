@@ -6,10 +6,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, NotRequired, TypedDict
 
-from tinker_workflows.data.problem import ParsedFreeResponseAnswer, Problem
+from tinker_workflows.data.problem import Problem
 
 from .formatting import AnswerFormatter
-from .question_formatting import FormattedQuestion, QuestionFormatter
+from .question_formatting import FormattedQuestion, FreeResponseQuestionFormatter, QuestionFormatter
 
 
 class Message(TypedDict):
@@ -23,16 +23,16 @@ class MessageRenderer:
     answer_formatter: AnswerFormatter
     few_shot: Sequence[Message] = ()
     nudges: Sequence[str] = ()
-    question_formatter: QuestionFormatter = QuestionFormatter()
+    question_formatter: QuestionFormatter = FreeResponseQuestionFormatter()
 
     def format_question(self, problem: Problem) -> FormattedQuestion:
         return self.question_formatter.format_question(problem)
 
     def grade(self, problem: Problem, text: str) -> tuple[str | None, bool]:
         extracted = self.answer_formatter.extract_answer(text)
-        if extracted is None:
+        answer = self.question_formatter.parse_answer(problem, extracted)
+        if answer is None:
             return None, False
-        answer = ParsedFreeResponseAnswer(kind="free_response", text=extracted)
         return extracted, problem.grade(answer)
 
     def render(self, problem: Problem | FormattedQuestion | str) -> list[Message]:

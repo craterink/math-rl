@@ -9,7 +9,7 @@ from typing import Literal
 
 from tinker_workflows.evaluation.formatting import BOXED, AnswerFormatter
 from tinker_workflows.evaluation.rendering import Message, MessageRenderer
-from tinker_workflows.evaluation.question_formatting import QuestionFormatter
+from tinker_workflows.evaluation.question_formatting import FreeResponseQuestionFormatter, QuestionFormatter
 
 from .benchmarks import Problem, load_jsonl
 from .problem import FreeResponseProblem
@@ -129,7 +129,7 @@ _PRESETS: dict[str, tuple[Problem, ...]] = {
 
 
 def few_shot_from_problems(problems: Sequence[Problem], formatter: AnswerFormatter,
-                           question_formatter: QuestionFormatter = QuestionFormatter()) -> list[Message]:
+                           question_formatter: QuestionFormatter = FreeResponseQuestionFormatter()) -> list[Message]:
     """Render each question, optional explanation, and formatted gold answer."""
     messages: list[Message] = []
     renderer = MessageRenderer(formatter, question_formatter=question_formatter)
@@ -144,7 +144,7 @@ def few_shot_from_problems(problems: Sequence[Problem], formatter: AnswerFormatt
 
 
 def load_few_shot(choice: str, directory: Path, formatter: AnswerFormatter = BOXED,
-                  question_formatter: QuestionFormatter = QuestionFormatter()) -> list[Message]:
+                  question_formatter: QuestionFormatter = FreeResponseQuestionFormatter()) -> list[Message]:
     """Resolve a preset, Problem JSONL file, or rendered-message JSON file."""
     if choice == "off":
         return []

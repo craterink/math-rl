@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from huggingface_hub import snapshot_download
 from transformers import AutoTokenizer
 
+from tinker_workflows.data.problem import Problem
 from tinker_workflows.tinker_models import ModelConfiguration
 from tinker_workflows.training.evaluation import PolicyEvaluator
 
@@ -41,6 +42,28 @@ class Kimi2Family(ModelFamily):
         return AutoTokenizer.from_pretrained(folder)
 
 
+class Kimi3Evaluator(PolicyEvaluator):
+    """Encode XTML structural tokens separately from ordinary question text."""
+
+    def prompt(self, problem: Problem, *, assistant_prefix: str = "") -> list[int]:
+        ids = self.tokenizer.apply_chat_template(
+            self.renderer.render(problem), tokenize=True, add_generation_prompt=True,
+            thinking=not assistant_prefix, thinking_effort=self.chat_template_kwargs["reasoning_effort"],
+            return_dict=False,
+        )
+        if assistant_prefix:
+            ids.extend(self.tokenizer.encode(assistant_prefix, add_special_tokens=False))
+        return ids
+
+
+class Kimi3Family(ModelFamily):
+    def tokenizer(self):
+        # Only the pinned K3 tokenizer uses Moonshot's custom XTML encoder.
+        return AutoTokenizer.from_pretrained(
+            self.model.tokenizer_id, revision=self.model.tokenizer_revision, trust_remote_code=True,
+        )
+
+
 FAMILIES: dict[str, ModelFamily] = {
     "nemotron": ModelFamily(
         ModelConfiguration(
@@ -67,5 +90,10 @@ FAMILIES: dict[str, ModelFamily] = {
         ModelConfiguration("moonshotai/Kimi-K2.6:peft:131072", "moonshotai/Kimi-K2.6",
                            "7eb5002f6aadc958aed6a9177b7ed26bb94011bb"),
         effort=None, extra_stops=("<|im_end|>",),
+    ),
+    "kimi31": Kimi3Family(
+        ModelConfiguration("moonshotai/Kimi-K3.1-Pro:peft:262144", "moonshotai/Kimi-K3.1-Pro",
+                           "c51ef0766d2cef8b78c972f97710245f9866c939"),
+        evaluator=Kimi3Evaluator, visible_start="<|open|>response<|sep|>", extra_stops=("<|end_of_msg|>",),
     ),
 }

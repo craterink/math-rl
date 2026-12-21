@@ -9,6 +9,8 @@ Pass `--split` to select a split published by the benchmark. **Bold** marks the 
 | `gsm8k` | [GSM8K](https://huggingface.co/datasets/openai/gsm8k), `main` configuration | `train` (7,473), **`test` (1,319)** |
 | `math500` | [MATH-500](https://huggingface.co/datasets/HuggingFaceH4/MATH-500), competition math across five difficulty levels | **`test` (500)** |
 | `aime2025` | [AIME 2025](https://huggingface.co/datasets/MathArena/aime_2025), AIME I and II contest problems | **`train` (30)** |
+| `aime2026` | [AIME 2026](https://huggingface.co/datasets/MathArena/aime_2026), AIME I and II contest problems | **`train` (30)** |
+| `hmmt_feb2026` | [HMMT February 2026](https://huggingface.co/datasets/MathArena/hmmt_feb_2026) | **`train` (33)** |
 | `math_lighteval` | [MATH-lighteval](https://huggingface.co/datasets/DigitalLearningGmbH/MATH-lighteval), `default` configuration | **`train` (7,500)**, `test` (5,000) |
 
 ## From problem to grade

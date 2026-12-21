@@ -47,6 +47,8 @@ BENCHMARKS = {
         Benchmark("gsm8k", load_gsm8k, "test"),
         Benchmark("math500", load_math500, "test", supports_level=True, supports_subjects=True),
         Benchmark("aime2025", load_aime2025, "train"),
+        Benchmark("aime2026", math.load_aime2026, "train"),
+        Benchmark("hmmt_feb2026", math.load_hmmt_feb2026, "train"),
         Benchmark("math_lighteval", load_math_lighteval, "train", supports_level=True, supports_subjects=True),
         Benchmark("gsm8k_platinum", math.load_gsm8k_platinum, "test"),
         Benchmark("amc", math.load_amc, "train"),

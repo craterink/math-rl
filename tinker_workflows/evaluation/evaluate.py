@@ -3,6 +3,7 @@ import argparse
 import asyncio
 import json
 import math
+from contextlib import asynccontextmanager
 import os
 from pathlib import Path
 
@@ -25,7 +26,8 @@ def reasoning_text(choice):
 ROOT = Path(__file__).resolve().parent
 
 
-async def main(args):
+@asynccontextmanager
+async def chat_session(args):
     if not os.environ.get("TINKER_API_KEY"):
         config = ROOT / ".env"
         line = config.read_text().strip() if config.is_file() else ""
@@ -34,6 +36,19 @@ async def main(args):
             raise SystemExit("Set TINKER_API_KEY in the local .env file.")
         os.environ[key] = value
 
+    async with httpx.AsyncClient() as client:
+        async def draw(prompt, seed):
+            effort = {"default": None, "on": True, "off": False}[args.thinking]
+            return await complete(
+                client, args.checkpoint or args.model, prompt, budget=args.max_tokens, seed=seed,
+                temperature=args.temperature, top_p=args.top_p, top_k=args.top_k,
+                measure=False, reasoning_effort=effort, inspect_choice=reasoning_text,
+            )
+
+        yield draw
+
+
+async def main(args):
     if args.benchmark:
         rows = load_benchmark(args.benchmark, split=args.split, level=args.level)
     else:
@@ -52,8 +67,7 @@ async def main(args):
     renderer = MessageRenderer(ANSWER_FORMATTERS[args.answer_format], few_shot=examples, nudges=args.nudge,
                                question_formatter=questions)
     concurrency = asyncio.Semaphore(16)
-    effort = {"default": None, "on": True, "off": False}[args.thinking]
-    async with httpx.AsyncClient() as client:
+    async with chat_session(args) as generate:
         async def evaluate(row: Problem):
             prompt = renderer.render(row)
             reference = renderer.format_question(row)
@@ -61,9 +75,7 @@ async def main(args):
             async def draw(index):
                 seed = None if args.seed is None else args.seed + index
                 async with concurrency:
-                    result = await complete(client, args.checkpoint or args.model, prompt, budget=args.max_tokens,
-                                            seed=seed, temperature=args.temperature, top_p=args.top_p, top_k=args.top_k,
-                                            measure=False, reasoning_effort=effort, inspect_choice=reasoning_text)
+                    result = await generate(prompt, seed)
                 visible = result.pop("visible")
                 answer, correct = renderer.grade(row, visible)
                 sample = dict(**row.to_dict(), **result, response=visible, answer=answer, correct=correct, thinking_mode=args.thinking)

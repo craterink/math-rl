@@ -32,6 +32,23 @@ Use `--few-shot strawberry` for the evaluator default, `--few-shot gsm-default` 
 
 The CLI also exposes `--answer-format` and repeatable `--nudge` options. Use `--level` to filter either MATH benchmark.
 
+## Modal backend
+
+Install the evaluation dependencies and `modal>=1.2,<2`, then run `modal setup`
+for your workspace. The Modal worker loads a public Hugging Face causal language
+model with a chat template on an L40S. The default backend remains Tinker.
+
+```sh
+python -m tinker_workflows.evaluation.evaluate --backend modal \
+  --model Qwen/Qwen3-0.6B --benchmark gsm8k --limit 4 \
+  --thinking off --max-tokens 256 --output modal-samples.jsonl
+```
+
+For a thinking template that emits `</think>`, pass `--response-start '</think>'`
+to grade the visible answer. The evaluator sends the same rendered prompts
+through each backend and writes the same JSONL fields. Saved Tinker sampler
+URIs use the Tinker backend.
+
 ## Sampling observers
 
 Python callers can pass `EvaluationHooks` to `evaluate_rows` to observe raw completions or graded rows. Callbacks for each event run in registration order. Samples can finish concurrently, while returned groups stay in input order.

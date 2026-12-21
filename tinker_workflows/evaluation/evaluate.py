@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 
 from collections.abc import Sequence
+from contextlib import AbstractAsyncContextManager
 from copy import deepcopy
 from dataclasses import replace
 from typing import NotRequired, cast
@@ -100,10 +101,17 @@ async def main(args: argparse.Namespace) -> None:
     renderer = MessageRenderer(ANSWER_FORMATTERS[args.answer_format], few_shot=examples, nudges=args.nudge,
                                question_formatter=questions)
     config = SamplingConfig(args.max_tokens, args.temperature, args.top_p, args.top_k, args.seed, args.thinking)
-    context = (
-        OpenRouterChatBackend.open(args.model) if args.backend == "openrouter"
-        else TinkerChatBackend.open(args.checkpoint or args.model)
-    )
+    context: AbstractAsyncContextManager[ChatSamplingBackend]
+    if args.backend == "modal":
+        from tinker_workflows.evaluation.modal_backend import ModalChatBackend
+
+        context = ModalChatBackend.open(
+            args.model, response_start=args.response_start, response_end=args.response_end,
+        )
+    elif args.backend == "openrouter":
+        context = OpenRouterChatBackend.open(args.model)
+    else:
+        context = TinkerChatBackend.open(args.checkpoint or args.model)
     async with context as backend:
         groups = await evaluate_rows(rows, renderer, backend, config, samples_per_question=args.samples_per_question)
 
@@ -129,9 +137,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--split", help="Override the published split for a named benchmark")
     parser.add_argument("--level", type=int, choices=range(1, 6), help="Filter MATH problems by difficulty")
     model = parser.add_mutually_exclusive_group(required=True)
-    model.add_argument("--model", help="Tinker-hosted or OpenRouter chat model ID")
+    model.add_argument("--model", help="Tinker, Hugging Face or OpenRouter model ID")
     model.add_argument("--checkpoint", help="Saved Tinker sampler URI")
-    parser.add_argument("--backend", choices=("tinker", "openrouter"), default="tinker")
+    parser.add_argument("--backend", choices=("tinker", "openrouter", "modal"), default="tinker")
+    parser.add_argument("--response-start", default="", help="Modal visible response start marker")
+    parser.add_argument("--response-end", default="", help="Modal visible response end marker")
     parser.add_argument("--limit", type=int, default=0, help="First N examples; 0 uses the full split")
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
@@ -149,8 +159,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--pass-k", nargs="+", type=int, default=[1], metavar="K")
     args = parser.parse_args(argv)
     args.answer_format = args.answer_format or default_answer_format(args.benchmark)
-    if args.backend == "openrouter" and args.checkpoint:
+    if args.backend != "tinker" and args.checkpoint:
         parser.error("--checkpoint is supported by the Tinker backend")
+    if args.backend != "modal" and (args.response_start or args.response_end):
+        parser.error("Response markers require --backend modal")
     if args.backend != "openrouter":
         args.temperature = 1.0 if args.temperature is None else args.temperature
         args.top_p = 1.0 if args.top_p is None else args.top_p

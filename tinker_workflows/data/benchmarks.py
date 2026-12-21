@@ -7,10 +7,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import math
+from . import math, multi_domain
 from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
 from .problem import FreeResponseProblem, MCProblem, Problem as Problem
-from tinker_workflows.evaluation.question_formatting import FreeResponseQuestionFormatter, QuestionFormatter
+from tinker_workflows.evaluation.question_formatting import FreeResponseQuestionFormatter, MultipleChoiceQuestionFormatter, QuestionFormatter
 
 
 @dataclass(frozen=True)
@@ -52,6 +52,8 @@ BENCHMARKS = {
         Benchmark("amc", math.load_amc, "train"),
         Benchmark("olympiadbench", math.load_olympiadbench, "train", supports_subjects=True),
         Benchmark("omni_math", math.load_omni_math, "test", supports_subjects=True),
+        Benchmark("mmlu", multi_domain.load_mmlu, "test", "choice", supports_subjects=True,
+                  question_formatter=MultipleChoiceQuestionFormatter()),
     )
 }
 LEVEL_BENCHMARKS = tuple(name for name, spec in BENCHMARKS.items() if spec.supports_level)

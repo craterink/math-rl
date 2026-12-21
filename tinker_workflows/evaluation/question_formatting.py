@@ -70,3 +70,9 @@ class MultipleChoiceQuestionFormatter(QuestionFormatter):
         if len(labels) < count or len(set(labels)) != len(labels) or any(c.isspace() for c in labels):
             raise ValueError("Expected enough unique, non-whitespace labels for the choices")
         return labels[:count]
+
+
+QUESTION_FORMATTERS: dict[str, QuestionFormatter] = {
+    "free-response": FreeResponseQuestionFormatter(),
+    "multiple-choice": MultipleChoiceQuestionFormatter(),
+}

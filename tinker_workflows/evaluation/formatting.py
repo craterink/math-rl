@@ -115,4 +115,5 @@ FINAL_LINE = FinalLineAnswerFormatter()
 ANSWER_FORMATTERS: dict[str, AnswerFormatter] = {
     "boxed": BOXED,
     "final-line": FINAL_LINE,
+    "choice": MultipleChoiceAnswerFormatter(),
 }

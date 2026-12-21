@@ -25,7 +25,7 @@ from tinker_workflows.evaluation.rendering import MessageRenderer
 problem = load_benchmark("math500", level=5)[0]
 renderer = MessageRenderer(BOXED, nudges=("Explain your reasoning clearly.",))
 messages = renderer.render(problem)
-answer, correct = renderer.answer_formatter.grade(visible_completion, problem["gold_answer"])
+answer, correct = renderer.grade(problem, visible_completion)
 ```
 
 Use `--few-shot strawberry` for the evaluator default, `--few-shot gsm-default` for the eight GSM8K examples, or `--few-shot off`. The same option accepts a JSONL file of `Problem` rows with optional `explanation` fields or a JSON file of rendered user/assistant messages. To build examples from rows in Python, use `few_shot_from_problems(problems, formatter)` from `tinker_workflows.data.few_shot`.

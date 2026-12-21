@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import math
 from .math import load_aime2025, load_gsm8k, load_math500, load_math_lighteval
-from .problem import FreeResponseProblem, Problem as Problem
+from .problem import FreeResponseProblem, MCProblem, Problem as Problem
 from tinker_workflows.evaluation.question_formatting import FreeResponseQuestionFormatter, QuestionFormatter
 
 
@@ -80,10 +80,15 @@ def load_jsonl(path: Path) -> list[Problem]:
     for line in path.read_text().splitlines():
         if not line.strip():
             continue
-        row = FreeResponseProblem.from_dict(json.loads(line))
+        value = json.loads(line)
+        problem_type = (MCProblem if isinstance(value, dict) and ("choices" in value or "correct_choice_index" in value)
+                        else FreeResponseProblem)
+        row = problem_type.from_dict(value)
         index = row.eval_index
         if index in ids:
             raise ValueError("Every row needs a unique integer eval_index.")
+        if rows and type(row) is not type(rows[0]):
+            raise ValueError("Use a single problem type per dataset.")
         ids.add(index)
         rows.append(row)
     if not rows:

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from transformers import PreTrainedTokenizerBase
+    from tml_renderers.renderer import Parser
 
 
 def make_response_decoder(
@@ -27,5 +28,26 @@ def make_response_decoder(
         if response_end:
             segments = [segment.partition(response_end)[0] for segment in segments]
         return "".join(segments)
+
+    return decode
+
+
+def make_tml_response_decoder(parser: Parser) -> Callable[[list[int]], str]:
+    """Decode visible text using TML's model-specific streaming parser."""
+    from tml_renderers.chat import StreamingContent, Text
+    from tml_renderers.parse_errors import ParseError
+
+    def decode(tokens: list[int]) -> str:
+        # Streaming exposes visible text even when the final message is incomplete.
+        with parser.parse_stream() as stream:
+            try:
+                updates = stream.feed(tokens)
+            except ParseError:
+                return ""
+        return "".join(
+            update.content.text
+            for event in updates
+            if isinstance(update := event.update, StreamingContent) and isinstance(update.content, Text)
+        )
 
     return decode

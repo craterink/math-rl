@@ -1,5 +1,6 @@
 """Compare paired panels from disk without sampling."""
 
+import argparse
 import math
 from pathlib import Path
 from statistics import mean, median
@@ -20,6 +21,15 @@ SERIES = {
 }
 
 
+LARGE = {
+    "inkling": SERIES["inkling"],
+    "glm": SERIES["glm"],
+    "glm-flash": ("GLM-5.3 Flash", "#788cc6", "s"),
+    "kimi26": ("Kimi K2.6", "#bc5215", "^"),
+    "kimi31": ("Kimi K3.1 Pro", "#792181", "P"),
+}
+
+
 def summarize(group):
     hits = [r.first_correct_token for r in group if r.first_correct_token is not None]
     return (
@@ -30,11 +40,11 @@ def summarize(group):
     )
 
 
-def compare(target: Path):
+def compare(target: Path, series=SERIES):
     fig, axes = plt.subplots(2, 2, figsize=(12, 7.6))
     fig.subplots_adjust(top=.81, bottom=.10, hspace=.46, wspace=.22)
     reference = None
-    for name, (label, color, marker) in SERIES.items():
+    for name, (label, color, marker) in series.items():
         rows = load_results(results_path(name), DifficultyResult)
         groups = grouped(rows)
         ids = {(r.group, r.eval_index) for r in rows}
@@ -62,7 +72,7 @@ def compare(target: Path):
             ax.set_ylim(bottom=0)
     fig.text(.125, .937, "How does math difficulty change the way models answer?",
              fontsize=19, weight="bold", color="#172e44")
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), ncol=4, loc="upper center",
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), ncol=len(series), loc="upper center",
                bbox_to_anchor=(.5, .925), frameon=False)
     fig.text(.125, .025, "25 questions per MATH-500 level   •   30 AIME 2026   •   33 HMMT Feb 2026   •   One draw per mode   •   T = 1")
     fig.savefig(target, dpi=160, bbox_inches="tight")
@@ -70,4 +80,8 @@ def compare(target: Path):
 
 
 if __name__ == "__main__":
-    compare(Path(__file__).with_name("comparison.png"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--large", action="store_true", help="Compare Inkling with both GLM and Kimi pairs")
+    large = parser.parse_args().large
+    target = Path(__file__).with_name("large.png" if large else "comparison.png")
+    compare(target, LARGE if large else SERIES)

@@ -21,4 +21,12 @@ class ModelFamily:
 
 
 FAMILIES: dict[str, ModelFamily] = {
+    "nemotron": ModelFamily(
+        ModelConfiguration(
+            "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+            "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+            "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
+        ),
+        effort=None,
+    ),
 }

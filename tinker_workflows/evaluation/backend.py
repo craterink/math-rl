@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Protocol, TypedDict, cast
+from typing import Literal, NotRequired, Protocol, TypedDict, cast
 
 import httpx
 
@@ -20,9 +20,9 @@ ThinkingMode = Literal["default", "on", "off"]
 @dataclass(frozen=True)
 class SamplingConfig:
     max_tokens: int = 1024
-    temperature: float = 1.0
-    top_p: float = 1.0
-    top_k: int = -1
+    temperature: float | None = 1.0
+    top_p: float | None = 1.0
+    top_k: int | None = -1
     seed: int | None = None
     thinking: ThinkingMode = "default"
 
@@ -30,9 +30,12 @@ class SamplingConfig:
 class CompletionDetails(TypedDict):
     reasoning: str
     reasoning_tokens: int | None
-    prompt_tokens: int
-    tokens: int
-    finish: str
+    prompt_tokens: int | None
+    tokens: int | None
+    finish: str | None
+    provider: NotRequired[str | None]
+    model: NotRequired[str | None]
+    requested_model: NotRequired[str]
 
 
 class Completion(CompletionDetails):
@@ -68,7 +71,9 @@ class TinkerChatBackend:
         effort = {"default": None, "on": True, "off": False}[config.thinking]
         result = await complete(
             self._client, self._model, messages, budget=config.max_tokens, seed=config.seed,
-            temperature=config.temperature, top_p=config.top_p, top_k=config.top_k,
+            temperature=config.temperature if config.temperature is not None else 1.0,
+            top_p=config.top_p if config.top_p is not None else 1.0,
+            top_k=config.top_k if config.top_k is not None else -1,
             measure=False, reasoning_effort=effort, inspect_choice=_reasoning_text,
         )
         return cast(Completion, result)

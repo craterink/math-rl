@@ -72,6 +72,11 @@ class BoxedAnswerFormatter(AnswerFormatter):
         start = text.rfind(self._box_start)
         return self._box_at(text, start)[0] if start >= 0 else None
 
+    def extract_first_answer(self, text: str) -> str | None:
+        """Extract the first box, including when its opening was prefilled."""
+        start = text.find(self._box_start)
+        return self._box_at(text, start)[0] if start >= 0 else None
+
     def first_correct_end(self, text: str, gold: str) -> int | None:
         start = 0
         while (start := text.find(self._box_start, start)) >= 0:

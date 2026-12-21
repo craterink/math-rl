@@ -51,13 +51,20 @@ class PolicyEvaluator:
             return tuple(token for token in eos if isinstance(token, int))
         return ()
 
-    def encode_messages(self, messages: list[Message], *, add_generation_prompt: bool) -> list[int]:
+    def encode_messages(
+        self, messages: list[Message], *, add_generation_prompt: bool, continue_final_message: bool = False,
+    ) -> list[int]:
         return encode_chat(
-            self.tokenizer, messages, add_generation_prompt=add_generation_prompt, **self.chat_template_kwargs,
+            self.tokenizer, messages, add_generation_prompt=add_generation_prompt,
+            continue_final_message=continue_final_message, **self.chat_template_kwargs,
         )
 
-    def prompt(self, problem: Problem) -> list[int]:
-        return self.encode_messages(self.renderer.render(problem), add_generation_prompt=True)
+    def prompt(self, problem: Problem, *, assistant_prefix: str = "") -> list[int]:
+        messages = self.renderer.render(problem)
+        if assistant_prefix:
+            messages.append({"role": "assistant", "content": assistant_prefix})
+            return self.encode_messages(messages, add_generation_prompt=False, continue_final_message=True)
+        return self.encode_messages(messages, add_generation_prompt=True)
 
     async def sample_groups(
         self, sampler: PolicySampler, policy: PolicyRef, problems: Sequence[Problem],

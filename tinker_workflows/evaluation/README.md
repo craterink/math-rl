@@ -37,3 +37,4 @@ The CLI also exposes `--answer-format` and repeatable `--nudge` options. Use `--
 ## Experiments
 
 - [How does temperature affect math reasoning?](experiments/decoding/README.md) · [Experiment details](experiments/decoding/EXPERIMENTS.md)
+- [Model scaling and wording sensitivity](experiments/scaling/README.md)

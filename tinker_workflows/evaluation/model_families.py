@@ -47,4 +47,9 @@ FAMILIES: dict[str, ModelFamily] = {
         ModelConfiguration("zai-org/GLM-5.3:peft:262144", "zai-org/GLM-5.3", "ba32f8c19c8738e2c57c71798c601d477a7bf844"),
         extra_stops=("<|user|>", "<|observation|>"),
     ),
+    "glm-flash": ModelFamily(
+        ModelConfiguration("zai-org/GLM-5.3-Flash:peft:262144", "zai-org/GLM-5.3-Flash",
+                           "46a050bec13002ad29ee795c16e61cf4fa3c4a9c"),
+        extra_stops=("<|user|>", "<|observation|>"),
+    ),
 }

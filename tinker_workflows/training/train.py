@@ -19,6 +19,7 @@ from tinker_workflows.data.benchmarks import BENCHMARKS, default_answer_format, 
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.decoding import make_response_decoder
 from tinker_workflows.evaluation.formatting import ANSWER_FORMATTERS
+from tinker_workflows.evaluation.question_formatting import QUESTION_FORMATTERS
 from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.data.benchmarks import benchmark_question_formatter
 from tinker_workflows.training.backend import TinkerManagedBackend
@@ -40,6 +41,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--response-start", help="Require this marker and grade text after its last occurrence",
     )
     parser.add_argument("--response-end", help="Stop grading at this marker")
+    parser.add_argument("--question-format", choices=QUESTION_FORMATTERS, help="Override the benchmark question format")
     parser.add_argument("--answer-format", choices=ANSWER_FORMATTERS)
     parser.add_argument("--few-shot", default="off", metavar="NAME|off|FILE")
     parser.add_argument("--nudge", action="append", default=[])
@@ -106,7 +108,9 @@ async def run(args: argparse.Namespace) -> None:
         raise ValueError("Requested more training questions than remain after the held-out split.")
 
     formatter = ANSWER_FORMATTERS[args.answer_format]
-    questions = benchmark_question_formatter(args.benchmark)
+    questions = (
+        QUESTION_FORMATTERS[args.question_format] if args.question_format else benchmark_question_formatter(args.benchmark)
+    )
     renderer = MessageRenderer(formatter, few_shot=load_few_shot(args.few_shot, Path.cwd(), formatter, questions),
                                nudges=args.nudge, question_formatter=questions)
     tokenizer = AutoTokenizer.from_pretrained(args.tokenizer or args.model.split(":", 1)[0])

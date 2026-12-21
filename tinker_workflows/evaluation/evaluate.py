@@ -11,6 +11,7 @@ import httpx
 from tinker_workflows.data.benchmarks import BENCHMARKS, LEVEL_BENCHMARKS, Problem, default_answer_format, load_benchmark, load_jsonl
 from tinker_workflows.data.few_shot import load_few_shot
 from tinker_workflows.evaluation.formatting import ANSWER_FORMATTERS
+from tinker_workflows.evaluation.question_formatting import MultipleChoiceQuestionFormatter, QUESTION_FORMATTERS
 from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.data.benchmarks import benchmark_question_formatter
 from tinker_workflows.evaluation.metrics import pass_at_k
@@ -39,13 +40,23 @@ async def main(args):
         rows = load_jsonl(args.dataset)
     if args.limit:
         rows = rows[:args.limit]
-    renderer = MessageRenderer(ANSWER_FORMATTERS[args.answer_format], few_shot=args.examples, nudges=args.nudge,
-                               question_formatter=benchmark_question_formatter(args.benchmark))
+    questions = (
+        QUESTION_FORMATTERS[args.question_format] if args.question_format else benchmark_question_formatter(args.benchmark)
+    )
+    if args.few_shot is None:
+        args.few_shot = "off" if isinstance(questions, MultipleChoiceQuestionFormatter) or args.answer_format == "choice" else "strawberry"
+    try:
+        examples = load_few_shot(args.few_shot, Path.cwd(), ANSWER_FORMATTERS[args.answer_format], questions)
+    except (ValueError, OSError) as error:
+        raise SystemExit(str(error)) from error
+    renderer = MessageRenderer(ANSWER_FORMATTERS[args.answer_format], few_shot=examples, nudges=args.nudge,
+                               question_formatter=questions)
     concurrency = asyncio.Semaphore(16)
     effort = {"default": None, "on": True, "off": False}[args.thinking]
     async with httpx.AsyncClient() as client:
         async def evaluate(row: Problem):
             prompt = renderer.render(row)
+            reference = renderer.format_question(row)
 
             async def draw(index):
                 seed = None if args.seed is None else args.seed + index
@@ -56,6 +67,8 @@ async def main(args):
                 visible = result.pop("visible")
                 answer, correct = renderer.grade(row, visible)
                 sample = dict(**row.to_dict(), **result, response=visible, answer=answer, correct=correct, thinking_mode=args.thinking)
+                sample["rendered_choice_labels"] = reference.valid_labels
+                sample["rendered_gold_answer"] = reference.expected_answer
                 if args.samples_per_question > 1:
                     sample["sample_index"] = index
                 return sample
@@ -69,7 +82,7 @@ async def main(args):
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in results)
     )
     for row in results:
-        print(row["eval_index"], row["answer"], row["gold_answer"], row["correct"], row["tokens"])
+        print(row["eval_index"], row["answer"], row["rendered_gold_answer"], row["correct"], row["tokens"])
     if groups:
         n = args.samples_per_question
         correct_counts = [sum(sample["correct"] for sample in group) for group in groups]
@@ -93,6 +106,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
     parser.add_argument("--thinking", choices=("default", "on", "off"), default="default",
                         help="Request a reasoning mode on models that support it")
+    parser.add_argument("--question-format", choices=QUESTION_FORMATTERS, help="Override the benchmark question format")
     parser.add_argument("--answer-format", choices=ANSWER_FORMATTERS)
     parser.add_argument("--nudge", action="append", default=[], help="Append a prompt instruction")
     parser.add_argument("--few-shot", metavar="NAME|off|FILE")
@@ -104,19 +118,12 @@ if __name__ == "__main__":
     parser.add_argument("--pass-k", nargs="+", type=int, default=[1], metavar="K")
     args = parser.parse_args()
     args.answer_format = args.answer_format or default_answer_format(args.benchmark)
-    if args.few_shot is None:
-        args.few_shot = "strawberry"
     if any(k < 1 or k > args.samples_per_question for k in args.pass_k):
         parser.error("Each pass@k needs 1 <= k <= samples-per-question.")
     if not math.isfinite(args.temperature) or args.temperature < 0 or not 0 < args.top_p <= 1:
         parser.error("Use a finite nonnegative temperature and 0 < top-p <= 1.")
     if args.top_k != -1 and args.top_k < 1:
         parser.error("Use a positive top-k or -1 for unlimited.")
-    try:
-        args.examples = load_few_shot(args.few_shot, Path.cwd(), ANSWER_FORMATTERS[args.answer_format],
-                                      benchmark_question_formatter(args.benchmark))
-    except (ValueError, OSError) as error:
-        parser.error(str(error))
     if args.split and not args.benchmark:
         parser.error("--split requires --benchmark")
     if args.level is not None and args.benchmark not in LEVEL_BENCHMARKS:

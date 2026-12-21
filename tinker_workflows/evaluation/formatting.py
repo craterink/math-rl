@@ -99,9 +99,21 @@ class FinalLineAnswerFormatter(AnswerFormatter):
         return lines[-1].strip().strip("$") if lines else None
 
 
+class MultipleChoiceAnswerFormatter(AnswerFormatter):
+    """Extract a standalone option label on the final visible line."""
+
+    prompt_suffix = "\nPut only the chosen option label on the last line."
+
+    def extract_answer(self, text: str) -> str | None:
+        lines = text.strip().splitlines()
+        answer = lines[-1].strip() if lines else ""
+        return answer if len(answer) == 1 else None
+
+
 BOXED = BoxedAnswerFormatter()
 FINAL_LINE = FinalLineAnswerFormatter()
 ANSWER_FORMATTERS: dict[str, AnswerFormatter] = {
     "boxed": BOXED,
     "final-line": FINAL_LINE,
+    "choice": MultipleChoiceAnswerFormatter(),
 }

@@ -1,9 +1,9 @@
-"""Canonical math problems."""
+"""Canonical math and multiple-choice problems."""
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import MISSING, dataclass, field, fields
+from dataclasses import MISSING, dataclass, field, fields, replace
 from typing import Literal, Self, TypeGuard, TypedDict
 
 from math_verify import parse, verify
@@ -14,11 +14,20 @@ class ParsedFreeResponseAnswer(TypedDict):
     text: str
 
 
-ParsedAnswer = ParsedFreeResponseAnswer | None
+class ParsedChoiceAnswer(TypedDict):
+    kind: Literal["multiple_choice"]
+    index: int
+
+
+ParsedAnswer = ParsedFreeResponseAnswer | ParsedChoiceAnswer | None
 
 
 def is_free_response_answer(answer: ParsedAnswer) -> TypeGuard[ParsedFreeResponseAnswer]:
     return answer is not None and answer["kind"] == "free_response"
+
+
+def is_choice_answer(answer: ParsedAnswer) -> TypeGuard[ParsedChoiceAnswer]:
+    return answer is not None and answer["kind"] == "multiple_choice"
 
 
 def matches_math(answer: str | None, gold: str) -> bool:
@@ -88,3 +97,39 @@ class FreeResponseProblem(Problem):
 
     def grade(self, answer: ParsedAnswer) -> bool:
         return is_free_response_answer(answer) and matches_math(answer["text"], self.gold_answer)
+
+
+@dataclass(frozen=True, kw_only=True)
+class MCProblem(Problem):
+    choices: list[str]
+    correct_choice_index: int
+
+    @classmethod
+    def from_dict(cls, value: object) -> Self:
+        if isinstance(value, dict) and any(key in value for key in ("gold_answer", "choice_labels", "choice_style")):
+            raise ValueError("Multiple-choice data must use canonical choices and an answer index.")
+        return super().from_dict(value)
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self.get_correct_choice()
+
+    def get_correct_choice(self) -> int:
+        """Return the zero-based correct choice index."""
+        if (not isinstance(self.choices, list) or len(self.choices) < 2
+                or any(not isinstance(choice, str) or not choice.strip() for choice in self.choices)
+                or type(self.correct_choice_index) is not int
+                or not 0 <= self.correct_choice_index < len(self.choices)):
+            raise ValueError("Expected at least two nonempty choices and a valid correct_choice_index")
+        return self.correct_choice_index
+
+    def grade(self, answer: ParsedAnswer) -> bool:
+        return (is_choice_answer(answer)
+                and type(answer["index"]) is int and answer["index"] == self.correct_choice_index)
+
+    def permute_choices(self, order: list[int]) -> MCProblem:
+        """Reorder options and move the correct index with its option."""
+        index = self.get_correct_choice()
+        if sorted(order) != list(range(len(self.choices))):
+            raise ValueError("Expected a permutation of the choice indices")
+        return replace(self, choices=[self.choices[i] for i in order], correct_choice_index=order.index(index))

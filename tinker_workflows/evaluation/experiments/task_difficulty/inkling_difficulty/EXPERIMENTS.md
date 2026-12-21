@@ -69,3 +69,21 @@ python -m "$exp.compare"
 ```
 
 Each model gets a subdirectory beside the original Inkling results. Use `--model glm` with the plot module for individual figures. The shared `rollouts/` cache stores one compressed record per model, prompt token sequence and seeded sampling configuration. Keep it together with the result files and manifests outside Git. To regrade without Tinker, run `python -m "$exp.run" --model glm --replay`. Missing draws fail closed. The original Inkling reference predates this cache and supplies scored rows only.
+
+## Do larger models solve more problems instantly?
+
+![Inkling, GLM and Kimi on the same 188 questions](large.png)
+
+**Kimi K3.1 Pro solved 80 of 125 MATH questions instantly, compared with Inkling’s 46.** The gap nearly vanished with reasoning (123 vs. 122). On the 63 contest problems, both solved 45 with reasoning. Only 34 of those solutions overlapped. Each model solved 11 that the other missed on this draw.
+
+| Model | Instant /188 | Reasoning /188 | AIME /30 | HMMT /33 | Contest attempts capped /63 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Inkling 2 Mini | 48 | 167 | 24 | 21 | 17 |
+| GLM-5.3 | 64 | 137 | 14 | 13 | 12 |
+| GLM-5.3 Flash | 63 | 135 | 11 | 13 | 9 |
+| Kimi K2.6 | 70 | 121 | 6 | 5 | 52 |
+| Kimi K3.1 Pro | 81 | 168 | 20 | 25 | 5 |
+
+K2.6 hit the 8,192-token cap on 52 contest questions. It solved all 11 it finished. The results measure performance under a deadline, and one sample per problem leaves sampling variance unresolved.
+
+Use the same runner with `--model glm-flash`, `--model kimi26` and `--model kimi31`, then run `python -m "$exp.compare" --large`. K2.6 uses thinking mode. Flash and K3.1 Pro request low effort. K3.1 Pro loads the pinned Moonshot tokenizer code to encode its thinking and response channels separately.

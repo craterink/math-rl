@@ -1,6 +1,6 @@
 import unittest
 
-from tinker_workflows.evaluation.formatting import BOXED
+from tinker_workflows.evaluation.formatting import BOXED, InstantBoxedAnswerFormatter
 
 
 class BoxedFormattingTest(unittest.TestCase):
@@ -15,3 +15,9 @@ class BoxedFormattingTest(unittest.TestCase):
         self.assertEqual(BOXED.extract_first_answer(text), r"\frac{1}{2}")
         self.assertEqual(BOXED.extract_answer(text), "7")
         self.assertIsNone(BOXED.extract_first_answer(r"\boxed{4"))
+
+
+    def test_instant_formatter_grades_first_box(self):
+        formatter = InstantBoxedAnswerFormatter()
+        self.assertEqual(formatter.extract_answer(r"\boxed{3} then \boxed{4}"), "3")
+        self.assertIsNone(formatter.extract_answer(r"\boxed{3"))

@@ -107,6 +107,15 @@ class BoxedAnswerFormatter(AnswerFormatter):
         return None, None
 
 
+class InstantBoxedAnswerFormatter(BoxedAnswerFormatter):
+    """Request a direct answer and grade the first box."""
+
+    prompt_suffix = r" Give only the final answer in \boxed{} format. Do not explain or show your work."
+
+    def extract_answer(self, text: str) -> str | None:
+        return self.extract_first_answer(text)
+
+
 class FinalLineAnswerFormatter(AnswerFormatter):
     prompt_suffix = "\nPut only the final answer on the last line."
 

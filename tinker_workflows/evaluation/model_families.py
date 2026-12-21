@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from huggingface_hub import snapshot_download
 from transformers import AutoTokenizer
 
 from tinker_workflows.tinker_models import ModelConfiguration
@@ -30,6 +31,16 @@ class GptOssFamily(ModelFamily):
         return tokenizer
 
 
+class Kimi2Family(ModelFamily):
+    def tokenizer(self):
+        # Offline conversion needs tiktoken.model in a local directory.
+        folder = snapshot_download(
+            self.model.tokenizer_id, revision=self.model.tokenizer_revision,
+            allow_patterns=["config.json", "tokenizer_config.json", "chat_template.jinja", "tiktoken.model"],
+        )
+        return AutoTokenizer.from_pretrained(folder)
+
+
 FAMILIES: dict[str, ModelFamily] = {
     "nemotron": ModelFamily(
         ModelConfiguration(
@@ -51,5 +62,10 @@ FAMILIES: dict[str, ModelFamily] = {
         ModelConfiguration("zai-org/GLM-5.3-Flash:peft:262144", "zai-org/GLM-5.3-Flash",
                            "46a050bec13002ad29ee795c16e61cf4fa3c4a9c"),
         extra_stops=("<|user|>", "<|observation|>"),
+    ),
+    "kimi26": Kimi2Family(
+        ModelConfiguration("moonshotai/Kimi-K2.6:peft:131072", "moonshotai/Kimi-K2.6",
+                           "7eb5002f6aadc958aed6a9177b7ed26bb94011bb"),
+        effort=None, extra_stops=("<|im_end|>",),
     ),
 }

@@ -23,7 +23,7 @@ class OptimizerSettings:
 
 
 @dataclass(frozen=True)
-class TinkerLoRABackendConfig:
+class LoRABackendConfig:
     model: str
     rank: int
     loss: RLLossName = "importance_sampling"
@@ -33,7 +33,24 @@ class TinkerLoRABackendConfig:
     seed: int = 0
 
     def __post_init__(self) -> None:
-        _validate_tinker_config(self)
+        _validate_lora_config(self)
+
+
+@dataclass(frozen=True)
+class TinkerLoRABackendConfig(LoRABackendConfig):
+    """Tinker-managed adapter and optimizer."""
+
+
+@dataclass(frozen=True)
+class ModalLoRABackendConfig(LoRABackendConfig):
+    """Use concurrency as the maximum number of simultaneous GPU draws."""
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if not isinstance(self.optimizer.params, AdamParams):
+            raise ValueError("Modal training requires AdamW.")
+        if self.loss == "stable_reinforce":
+            raise ValueError("stable_reinforce requires Tinker sampler provenance.")
 
 
 @dataclass(frozen=True)
@@ -59,7 +76,7 @@ class EvalConfig:
         _validate_eval_config(self)
 
 
-def _validate_tinker_config(config: TinkerLoRABackendConfig) -> None:
+def _validate_lora_config(config: LoRABackendConfig) -> None:
     if min(config.rank, config.concurrency) < 1 or not config.targets:
         raise ValueError("Use positive rank and concurrency and at least one LoRA target.")
 

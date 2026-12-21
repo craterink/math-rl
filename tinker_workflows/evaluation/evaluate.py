@@ -1,4 +1,4 @@
-"""Evaluate a Tinker-hosted chat model or sampler checkpoint on a dataset."""
+"""Evaluate a chat model or sampler checkpoint on a dataset."""
 import argparse
 import asyncio
 import json
@@ -67,7 +67,11 @@ async def main(args):
     renderer = MessageRenderer(ANSWER_FORMATTERS[args.answer_format], few_shot=examples, nudges=args.nudge,
                                question_formatter=questions)
     concurrency = asyncio.Semaphore(16)
-    async with chat_session(args) as generate:
+    session = chat_session
+    if args.backend == "modal":
+        from .modal_chat import modal_chat_session
+        session = modal_chat_session
+    async with session(args) as generate:
         async def evaluate(row: Problem):
             prompt = renderer.render(row)
             reference = renderer.format_question(row)
@@ -77,6 +81,8 @@ async def main(args):
                 async with concurrency:
                     result = await generate(prompt, seed)
                 visible = result.pop("visible")
+                if not isinstance(visible, str):
+                    raise TypeError("Expected visible response text.")
                 answer, correct = renderer.grade(row, visible)
                 sample = dict(**row.to_dict(), **result, response=visible, answer=answer, correct=correct, thinking_mode=args.thinking)
                 sample["rendered_choice_labels"] = reference.valid_labels
@@ -97,7 +103,7 @@ async def main(args):
         print(row["eval_index"], row["answer"], row["rendered_gold_answer"], row["correct"], row["tokens"])
     if groups:
         n = args.samples_per_question
-        correct_counts = [sum(sample["correct"] for sample in group) for group in groups]
+        correct_counts = [sum(bool(sample["correct"]) for sample in group) for group in groups]
         for k in sorted(set(args.pass_k)):
             score = pass_at_k(correct_counts, n, k)
             print(f"pass@{k}: {score:.2%} ({len(groups)} questions, {n} samples per question)")
@@ -110,9 +116,10 @@ if __name__ == "__main__":
     data.add_argument("--benchmark", choices=BENCHMARKS)
     parser.add_argument("--split", help="Override the published split for a named benchmark")
     parser.add_argument("--level", type=int, choices=range(1, 6), help="Filter MATH problems by difficulty")
+    parser.add_argument("--backend", choices=("tinker", "modal"), default="tinker")
     model = parser.add_mutually_exclusive_group(required=True)
-    model.add_argument("--model", help="Tinker-hosted chat model ID")
-    model.add_argument("--checkpoint", help="Saved Tinker sampler URI")
+    model.add_argument("--model", help="Base chat model ID")
+    model.add_argument("--checkpoint", help="Saved sampler URI")
     parser.add_argument("--limit", type=int, default=0, help="First N examples; 0 uses the full split")
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")

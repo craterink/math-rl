@@ -32,6 +32,24 @@ Use `--few-shot strawberry` for the evaluator default, `--few-shot gsm-default` 
 
 The CLI also exposes `--answer-format` and repeatable `--nudge` options. Use `--level` to filter either MATH benchmark.
 
+## Sampling observers
+
+Python callers can pass `EvaluationHooks` to `evaluate_rows` to observe raw completions or graded rows. Callbacks for each event run in registration order. Samples can finish concurrently, while returned groups stay in input order.
+
+```python
+from tinker_workflows.evaluation.evaluate import evaluate_rows
+from tinker_workflows.evaluation.hooks import EvaluationHooks, GradeEvent
+
+def report_grade(event: GradeEvent) -> None:
+    print(event.sample["eval_index"], event.sample["correct"])
+
+hooks = EvaluationHooks()
+hooks.register_after_grade(report_grade)
+groups = await evaluate_rows(
+    problems, renderer, backend, config, samples_per_question=4, hooks=hooks,
+)
+```
+
 ## Experiments
 
 - [How does temperature affect math reasoning?](experiments/decoding/README.md) · [Experiment details](experiments/decoding/EXPERIMENTS.md)

@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 
 from collections.abc import Sequence
+from copy import deepcopy
 from dataclasses import replace
 from typing import NotRequired, cast
 
@@ -18,6 +19,7 @@ from tinker_workflows.evaluation.question_formatting import MultipleChoiceQuesti
 from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.data.benchmarks import benchmark_question_formatter
 from tinker_workflows.evaluation.metrics import pass_at_k
+from tinker_workflows.evaluation.hooks import EvaluationHooks, GradeEvent, SampleEvent
 from tinker_workflows.evaluation.openrouter import OpenRouterChatBackend
 from tinker_workflows.evaluation.backend import (
     CompletionDetails, ChatSamplingBackend, SamplingConfig, ThinkingMode, TinkerChatBackend,
@@ -46,6 +48,7 @@ async def evaluate_rows(
     config: SamplingConfig,
     *,
     samples_per_question: int,
+    hooks: EvaluationHooks | None = None,
 ) -> list[list[ScoredSample]]:
     concurrency = asyncio.Semaphore(16)
 
@@ -57,6 +60,8 @@ async def evaluate_rows(
             request = config if config.seed is None else replace(config, seed=config.seed + index)
             async with concurrency:
                 result = await backend.sample(prompt, request)
+            if hooks is not None:
+                await hooks.after_sample.emit(SampleEvent(deepcopy(row), index, deepcopy(result)))
             visible = result["visible"]
             answer, correct = renderer.grade(row, visible)
             details = {key: value for key, value in result.items() if key != "visible"}
@@ -67,6 +72,8 @@ async def evaluate_rows(
             ))
             if samples_per_question > 1:
                 sample["sample_index"] = index
+            if hooks is not None:
+                await hooks.after_grade.emit(GradeEvent(deepcopy(sample)))
             return sample
 
         return await asyncio.gather(*(draw(i) for i in range(samples_per_question)))

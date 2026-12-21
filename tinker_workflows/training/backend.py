@@ -84,6 +84,12 @@ class FixedPolicySampler(PolicySampler, Protocol):
     @property
     def policy(self) -> PolicyRef: ...
 
+    async def sample_one(self, prompt: list[int], parameters: SamplingParams) -> Rollout:
+        """Draw one completion for one prompt from the fixed policy."""
+        (group,) = await self.sample(self.policy, [prompt], count=1, parameters=parameters)
+        (rollout,) = group
+        return rollout
+
 
 Backend = TypeVar("Backend", covariant=True)
 
@@ -96,7 +102,7 @@ class ManagedTrainingBackend(ManagedBackend[TrainingBackend[UpdateRequest]], Pro
     def checkpoint_sampler(self, path: str) -> ManagedBackend[FixedPolicySampler]: ...
 
 
-class TinkerSamplingBackend:
+class TinkerSamplingBackend(FixedPolicySampler):
     """Sample one fixed Tinker model or checkpoint."""
 
     def __init__(
@@ -104,7 +110,11 @@ class TinkerSamplingBackend:
     ) -> None:
         self._client = client
         self._sampling_semaphore = semaphore
-        self.policy = policy
+        self._policy = policy
+
+    @property
+    def policy(self) -> PolicyRef:
+        return self._policy
 
     async def sample(
         self, policy: PolicyRef, prompts: Sequence[list[int]], *, count: int, parameters: SamplingParams,

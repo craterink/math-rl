@@ -28,3 +28,16 @@ class MathTests(unittest.TestCase):
         self.assertEqual(load_benchmark("olympiadbench")[0].eval_index, 1)
         load.return_value = [dict(answer=" "), dict(problem="Q", domain=["Geometry"], answer=" x ")]
         self.assertEqual(load_benchmark("omni_math")[0].gold_answer, "x")
+
+    @patch("datasets.load_dataset")
+    def test_2026_contests(self, load):
+        load.return_value = [dict(problem_idx=3, problem="Q", answer=42)]
+        row = load_benchmark("aime2026")[0]
+        self.assertEqual((row.eval_index, row.question, row.gold_answer), (3, "Q", "42"))
+        self.assertEqual(load.call_args.args[0], "MathArena/aime_2026")
+        self.assertEqual(load.call_args.kwargs["split"], "train")
+        load.return_value = [dict(problem_idx=8, problem="Q", answer=r"\frac{1}{2}", problem_type=["Algebra"])]
+        row = load_benchmark("hmmt_feb2026")[0]
+        self.assertEqual((row.eval_index, row.gold_answer, row.subject), (8, r"\frac{1}{2}", "Algebra"))
+        self.assertEqual(load.call_args.args[0], "MathArena/hmmt_feb_2026")
+        self.assertEqual(load.call_args.kwargs["split"], "train")

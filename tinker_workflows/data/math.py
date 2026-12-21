@@ -43,6 +43,29 @@ def load_aime2025(split: str = "train") -> list[Problem]:
     ]
 
 
+def load_aime2026(split: str = "train") -> list[Problem]:
+    data = load_rows(
+        "MathArena/aime_2026", split=split,
+        revision="d61f486805306e6e6b5913504c07763a99e1b112",
+    )
+    return [
+        FreeResponseProblem(eval_index=row["problem_idx"], question=row["problem"], gold_answer=str(row["answer"]))
+        for row in data
+    ]
+
+
+def load_hmmt_feb2026(split: str = "train") -> list[Problem]:
+    data = load_rows(
+        "MathArena/hmmt_feb_2026", split=split,
+        revision="589a53fe152febc0f4f99f3e561007bf8da8e664",
+    )
+    return [
+        FreeResponseProblem(eval_index=row["problem_idx"], question=row["problem"], gold_answer=str(row["answer"]),
+                            subject="; ".join(row["problem_type"]))
+        for row in data
+    ]
+
+
 def load_math_lighteval(split: str = "train", *, level: int | None = None) -> list[Problem]:
     dataset = load_rows(
         "DigitalLearningGmbH/MATH-lighteval", "default", split=split,

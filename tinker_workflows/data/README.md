@@ -9,6 +9,8 @@ Reserve validation and test problems for evaluation.
 | gsm8k | test | Grade-school word problems |
 | math500 | test | Optional level 1–5 |
 | aime2025 | train | AIME 2025 |
+| aime2026 | train | AIME I and II 2026, 30 problems |
+| hmmt_feb2026 | train | HMMT February 2026, 33 problems |
 | math_lighteval | train | Optional level 1–5 |
 | gsm8k_platinum | test | Cleaned GSM8K. Overlaps GSM8K |
 | amc | train | AIMO AMC validation set, 83 integer answers |

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 
 from transformers import PreTrainedTokenizerBase
 
@@ -91,7 +91,7 @@ class SyncRLTrainer:
 
     async def train(
         self, train_problems: Sequence[Problem], eval_problems: Sequence[Problem],
-    ) -> AsyncIterator[StepMetrics]:
+    ) -> AsyncGenerator[StepMetrics]:
         config = self.config
         width = config.groups_per_step
         _validate_training_sets(config, train_problems, eval_problems)

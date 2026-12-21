@@ -18,3 +18,7 @@ class DifficultyResult(ExperimentResult):
     capped: bool
     final_correct: bool
     instant_correct: bool
+
+
+def results_path(name: str) -> Path:
+    return OUTPUT if name == "inkling" else OUTPUT.parent / name / OUTPUT.name

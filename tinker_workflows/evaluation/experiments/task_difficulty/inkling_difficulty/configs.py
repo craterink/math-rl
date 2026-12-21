@@ -11,7 +11,7 @@ class InklingExperimentConfig:
     model: ModelConfiguration = INKLING_2_MINI_FREE
     instant_budget: int = 128
     temperature: float = 1.0
-    reasoning_effort: str = "minimal"
+    reasoning_effort: str | None = "minimal"
     instant_prefix: str = r"\boxed{"
     seed: int = 94
     concurrency: int = 12

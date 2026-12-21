@@ -43,4 +43,8 @@ FAMILIES: dict[str, ModelFamily] = {
         ModelConfiguration("openai/gpt-oss-120b", "openai/gpt-oss-120b", "b5c939de8f754692c1647ca79fbf85e8c1e70f8a"),
         visible_start="<|channel|>final<|message|>",
     ),
+    "glm": ModelFamily(
+        ModelConfiguration("zai-org/GLM-5.3:peft:262144", "zai-org/GLM-5.3", "ba32f8c19c8738e2c57c71798c601d477a7bf844"),
+        extra_stops=("<|user|>", "<|observation|>"),
+    ),
 }

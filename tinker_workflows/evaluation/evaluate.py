@@ -18,6 +18,7 @@ from tinker_workflows.evaluation.question_formatting import MultipleChoiceQuesti
 from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.data.benchmarks import benchmark_question_formatter
 from tinker_workflows.evaluation.metrics import pass_at_k
+from tinker_workflows.evaluation.openrouter import OpenRouterChatBackend
 from tinker_workflows.evaluation.backend import (
     CompletionDetails, ChatSamplingBackend, SamplingConfig, ThinkingMode, TinkerChatBackend,
 )
@@ -92,7 +93,11 @@ async def main(args: argparse.Namespace) -> None:
     renderer = MessageRenderer(ANSWER_FORMATTERS[args.answer_format], few_shot=examples, nudges=args.nudge,
                                question_formatter=questions)
     config = SamplingConfig(args.max_tokens, args.temperature, args.top_p, args.top_k, args.seed, args.thinking)
-    async with TinkerChatBackend.open(args.checkpoint or args.model) as backend:
+    context = (
+        OpenRouterChatBackend.open(args.model) if args.backend == "openrouter"
+        else TinkerChatBackend.open(args.checkpoint or args.model)
+    )
+    async with context as backend:
         groups = await evaluate_rows(rows, renderer, backend, config, samples_per_question=args.samples_per_question)
 
     results = [sample for group in groups for sample in group]
@@ -117,8 +122,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--split", help="Override the published split for a named benchmark")
     parser.add_argument("--level", type=int, choices=range(1, 6), help="Filter MATH problems by difficulty")
     model = parser.add_mutually_exclusive_group(required=True)
-    model.add_argument("--model", help="Tinker-hosted chat model ID")
+    model.add_argument("--model", help="Tinker-hosted or OpenRouter chat model ID")
     model.add_argument("--checkpoint", help="Saved Tinker sampler URI")
+    parser.add_argument("--backend", choices=("tinker", "openrouter"), default="tinker")
     parser.add_argument("--limit", type=int, default=0, help="First N examples; 0 uses the full split")
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--output", type=Path, default=ROOT / "rollouts.jsonl")
@@ -128,19 +134,27 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--answer-format", choices=ANSWER_FORMATTERS)
     parser.add_argument("--nudge", action="append", default=[], help="Append a prompt instruction")
     parser.add_argument("--few-shot", metavar="NAME|off|FILE")
-    parser.add_argument("--temperature", type=float, default=1.0)
-    parser.add_argument("--top-p", type=float, default=1.0)
-    parser.add_argument("--top-k", type=int, default=-1)
+    parser.add_argument("--temperature", type=float)
+    parser.add_argument("--top-p", type=float)
+    parser.add_argument("--top-k", type=int)
     parser.add_argument("--seed", type=int)
     parser.add_argument("--samples-per-question", type=int, default=1)
     parser.add_argument("--pass-k", nargs="+", type=int, default=[1], metavar="K")
     args = parser.parse_args(argv)
     args.answer_format = args.answer_format or default_answer_format(args.benchmark)
+    if args.backend == "openrouter" and args.checkpoint:
+        parser.error("--checkpoint is supported by the Tinker backend")
+    if args.backend != "openrouter":
+        args.temperature = 1.0 if args.temperature is None else args.temperature
+        args.top_p = 1.0 if args.top_p is None else args.top_p
+        args.top_k = -1 if args.top_k is None else args.top_k
     if any(k < 1 or k > args.samples_per_question for k in args.pass_k):
         parser.error("Each pass@k needs 1 <= k <= samples-per-question.")
-    if not math.isfinite(args.temperature) or args.temperature < 0 or not 0 < args.top_p <= 1:
-        parser.error("Use a finite nonnegative temperature and 0 < top-p <= 1.")
-    if args.top_k != -1 and args.top_k < 1:
+    if args.temperature is not None and (not math.isfinite(args.temperature) or args.temperature < 0):
+        parser.error("Use a finite nonnegative temperature.")
+    if args.top_p is not None and not 0 < args.top_p <= 1:
+        parser.error("Use 0 < top-p <= 1.")
+    if args.top_k is not None and args.top_k != -1 and args.top_k < 1:
         parser.error("Use a positive top-k or -1 for unlimited.")
     if args.split and not args.benchmark:
         parser.error("--split requires --benchmark")

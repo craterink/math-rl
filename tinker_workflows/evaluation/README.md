@@ -36,3 +36,4 @@ The CLI also exposes `--answer-format` and repeatable `--nudge` options. Use `--
 
 - [How does temperature affect math reasoning?](experiments/decoding/README.md) · [Experiment details](experiments/decoding/EXPERIMENTS.md)
 - [How much more math can Inkling solve with twice the token budget?](experiments/inkling_difficulty/README.md)
+- [Do stronger Qwens answer the same questions in fewer tokens?](experiments/qwen_difficulty/README.md)

@@ -54,18 +54,17 @@ def plot(rows):
                 ax.scatter(x + jitter, value, color=color, marker=marker, alpha=.62, s=21)
             if values:
                 ax.hlines(median(values), x - .3, x + .3, color=INK, lw=2.3)
-    axes[0, 0].axhline(4096, ls="--", color="#8796a5", lw=1)
 
     ax = axes[1, 1]
     ax.set_title("Final answer accuracy", loc="left", weight="bold", color=INK, pad=10)
-    for key, color, label, marker in [("initial", "#bb6922", "4,096", "s"), ("correct", TEAL, "8,192", "o"),
+    for key, color, label, marker in [("correct", TEAL, "Reasoning", "o"),
                                       ("instant", PURPLE, "Instant", "D")]:
         accuracy = [mean(r[key] for r in group) for group in groups]
         ax.plot(range(5), accuracy[:5], marker=marker, color=color, label=label, lw=2)
         ax.scatter([5, 6], accuracy[5:], marker=marker, color=color)
     ax.set_ylim(-.04, 1.06)
     ax.yaxis.set_major_formatter(PercentFormatter(1))
-    ax.legend(frameon=False, ncol=3, loc="center left", bbox_to_anchor=(0, .65), fontsize=9)
+    ax.legend(frameon=False, ncol=1, loc="lower left", fontsize=9)
     handles = [Line2D([], [], color=c, marker=m, ls="", label=s) for c, m, s in styles]
     handles.append(Line2D([], [], color=INK, label="Median"))
     fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(.065, .015), ncol=4, frameon=False)

@@ -9,7 +9,7 @@ Accuracy was already near ceiling on MATH. **Time to a correct answer still sepa
 ### How to read the plot
 
 - We randomly selected 25 questions per [MATH-500](https://huggingface.co/datasets/HuggingFaceH4/MATH-500) level with seed 94. The shaded columns are separate contests, all 30 [AIME 2026](https://huggingface.co/datasets/MathArena/aime_2026) and 33 [HMMT February 2026](https://huggingface.co/datasets/MathArena/hmmt_feb_2026) problems.
-- One draw per question, minimal thinking effort, no examples, temperature 1 and no top-k or top-p filtering. At the dashed line we continued only capped attempts from their exact token prefixes with a fresh seed. This used 92,659 additional output tokens. Instant mode starts inside a visible answer box and grades the first box within 128 generated tokens.
+- One draw per question, minimal thinking effort, no examples, temperature 1 and no top-k or top-p filtering. At 4,096 tokens we continued only capped attempts from their exact token prefixes with a fresh seed. This used 92,659 additional output tokens. Instant mode starts inside a visible answer box and grades the first box within 128 generated tokens.
 - Timing includes thinking tokens through the first correct visible box. Accuracy grades the last visible box with Math Verify. The charts retain one known false negative on HMMT problem 9, where an equivalent finite sum failed grading. Counting it gives 19/33 at 8,192.
 - Trace log probability sums sampled token log probabilities through stopping or truncation. Mean surprisal divides the negative sum by trace length and converts to bits. It estimates next-token entropy from one sampled path. Both include capped attempts.
 

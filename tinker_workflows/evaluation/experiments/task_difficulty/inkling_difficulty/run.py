@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import cast
 
 from transformers import AutoTokenizer
@@ -25,7 +26,7 @@ from .schema import DifficultyResult, OUTPUT
 @dataclass(frozen=True)
 class DifficultyConfig:
     model: ModelConfiguration = INKLING_2_MINI_FREE
-    reasoning_budget: int = 8192
+    reasoning_budget: int = 8_192
     instant_budget: int = 128
     temperature: float = 1.0
     reasoning_effort: str = "minimal"
@@ -96,6 +97,13 @@ class InklingDifficulty(ReproducibleExperiment[DifficultyConfig, DifficultyResul
             async with asyncio.TaskGroup() as tasks:
                 evaluations = [tasks.create_task(evaluate(group, problem)) for group, problem in panel]
             return [evaluation.result() for evaluation in evaluations]
+
+
+    @classmethod
+    def generate_artifacts(cls, results: list[DifficultyResult], output_dir: Path) -> None:
+        from .plot import plot
+
+        plot(results, output_dir)
 
 
 async def main() -> None:

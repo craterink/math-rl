@@ -6,7 +6,7 @@ from pydantic import Field
 
 from tinker_workflows.experiments.results import ExperimentResult
 
-OUTPUT = Path("experiment_outputs/inkling-difficulty/results.jsonl")
+OUTPUT = Path("experiment_outputs/task_difficulty/inkling_difficulty/results.jsonl")
 
 
 class DifficultyResult(ExperimentResult):

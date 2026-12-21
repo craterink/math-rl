@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from tinker_workflows.experiments.results import ExperimentResult, load_results
@@ -54,3 +55,24 @@ class ExperimentStageTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(RuntimeError, "temporary failure"):
                 await stage.run([1, 2], path, seed=94, configuration={})
             self.assertEqual(load_results(path, Sample), original)
+
+    async def test_resources_span_a_complete_stage(self):
+        events = []
+
+        @asynccontextmanager
+        async def resources():
+            events.append("open")
+            try:
+                yield
+            finally:
+                events.append("close")
+
+        async def evaluate(inputs: list[int], _seed: int) -> list[Sample]:
+            events.extend(inputs)
+            return [Sample(question_id=index, value=index) for index in inputs]
+
+        stage = ExperimentStage("sampling", Sample, evaluate, resources)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "results.jsonl"
+            await stage.run([1, 2], output, seed=94, configuration={})
+        self.assertEqual(events, ["open", 1, 2, "close"])

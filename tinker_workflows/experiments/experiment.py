@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
+from contextlib import AbstractAsyncContextManager, nullcontext
 from pathlib import Path
 from typing import Generic
 
@@ -20,11 +21,15 @@ class ReproducibleExperiment(Generic[Input, Result], ABC):
     @abstractmethod
     async def execute(self, inputs: Input, seed: int) -> Sequence[Result]: ...
 
+    def resources(self) -> AbstractAsyncContextManager[None]:
+        """Optionally open resources for the duration of the stage."""
+        return nullcontext()
+
     async def run(
         self, inputs: Input, output: Path, *, seed: int, configuration: Mapping[str, JsonValue],
         artifacts_dir: Path | None = None,
     ) -> list[Result]:
-        stage = ExperimentStage(self.name, self.result_type, self.execute)
+        stage = ExperimentStage(self.name, self.result_type, self.execute, self.resources)
         results = await stage.run(inputs, output, seed=seed, configuration=configuration)
         if artifacts_dir is not None:
             artifacts_dir.mkdir(parents=True, exist_ok=True)

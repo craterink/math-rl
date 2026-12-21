@@ -84,10 +84,21 @@ class BoxedAnswerFormatter(AnswerFormatter):
     def _box_at(self, text: str, start: int) -> tuple[str | None, int | None]:
         start += len(self._box_start)
         depth = 1
-        for end in range(start, len(text)):
-            depth += (text[end] == "{") - (text[end] == "}")
-            if depth == 0:
-                return text[start:end], end + 1
+        end = start
+        while end < len(text):
+            char = text[end]
+            # In \boxed{\{1,2\}}, the escaped braces are part of the answer.
+            # Consume a backslash and the next character together.
+            if char == "\\":
+                end += 2
+                continue
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return text[start:end], end + 1
+            end += 1
         return None, None
 
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from pathlib import Path
 from typing import cast
 
@@ -11,33 +11,17 @@ from transformers import AutoTokenizer
 from tml_renderers.renderers import Inkling2
 
 from tinker_workflows.data.problem import Problem
-from tinker_workflows.data.selection import BenchmarkSelection, load_benchmark_panel
+from tinker_workflows.data.selection import load_benchmark_panel
 from tinker_workflows.evaluation.decoding import make_tml_response_decoder
 from tinker_workflows.evaluation.formatting import BOXED, InstantBoxedAnswerFormatter
 from tinker_workflows.evaluation.observations import first_correct_token
 from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.experiments.experiment import ReproducibleExperiment
-from tinker_workflows.tinker_models import INKLING_2_MINI_FREE, ModelConfiguration
 from tinker_workflows.training.backend import SamplingParams, TinkerManagedBackend
 from tinker_workflows.training.evaluation import PolicyEvaluator
 
+from .configs import DifficultyConfig
 from .schema import DifficultyResult, OUTPUT
-
-@dataclass(frozen=True)
-class DifficultyConfig:
-    model: ModelConfiguration = INKLING_2_MINI_FREE
-    reasoning_budget: int = 8_192
-    instant_budget: int = 128
-    temperature: float = 1.0
-    reasoning_effort: str = "minimal"
-    instant_prefix: str = r"\boxed{"
-    seed: int = 94
-    concurrency: int = 12
-    panel: tuple[BenchmarkSelection, ...] = (
-        *(BenchmarkSelection("math500", f"L{level}", level=level, sample_size=25) for level in range(1, 6)),
-        BenchmarkSelection("aime2026", "AIME", index_offset=6000),
-        BenchmarkSelection("hmmt_feb2026", "HMMT", index_offset=7000),
-    )
 
 
 class InklingDifficulty(ReproducibleExperiment[DifficultyConfig, DifficultyResult]):

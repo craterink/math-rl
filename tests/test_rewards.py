@@ -5,13 +5,13 @@ from types import SimpleNamespace
 from typing import cast
 
 from tinker_workflows.data.problem import FreeResponseProblem
-from tinker_workflows.evaluation.observations import ResponseObservation
+from tinker_workflows.evaluation.observations import ResponseObservation, Rollout
 from tinker_workflows.training.rewards import CorrectnessReward, RewardFunction
 
 
 def observation(correct=True, response="yes", tokens=4):
     problem = FreeResponseProblem(eval_index=0, question="Q", gold_answer="1")
-    return ResponseObservation(problem, response, None, correct, tokens, "stop")
+    return ResponseObservation(problem, Rollout([0] * tokens, [-1.0] * tokens, "stop"), response, None, correct)
 
 
 @dataclass(frozen=True)
@@ -35,7 +35,7 @@ class RewardTests(unittest.TestCase):
     def test_trainer_uses_reward_instead_of_correctness(self):
         from tinker_workflows.evaluation.formatting import FINAL_LINE
         from tinker_workflows.evaluation.rendering import MessageRenderer
-        from tinker_workflows.training.backend import RLBackend, Rollout
+        from tinker_workflows.training.backend import RLBackend
         from tinker_workflows.training.configs import EvalConfig, TrainerConfig
         from tinker_workflows.training.evaluation import RolloutGroup
         from tinker_workflows.training.rl_trainer import SyncRLTrainer

@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from statistics import fmean
 from typing import Any, cast
 
 from transformers import PreTrainedTokenizerBase
 
 from tinker_workflows.data.benchmarks import Problem
-from tinker_workflows.evaluation.observations import ResponseObservation
+from tinker_workflows.evaluation.observations import ObservationMeasurement, ResponseObservation
 from tinker_workflows.evaluation.rendering import Message, MessageRenderer
 
 from .backend import PolicyRef, PolicySampler, Rollout, SamplingParams
@@ -77,10 +77,17 @@ class PolicyEvaluator:
             for problem, prompt, group in zip(problems, prompts, groups, strict=True)
         ]
 
-    def observe(self, problem: Problem, rollout: Rollout) -> ResponseObservation:
+    def observe(
+        self, problem: Problem, rollout: Rollout, *, measurements: Mapping[str, ObservationMeasurement] | None = None,
+    ) -> ResponseObservation:
         response = self.decode(rollout.tokens)
         answer, correct = self.renderer.grade(problem, response)
-        return ResponseObservation(problem, response, answer, correct, len(rollout.tokens), rollout.stop_reason)
+        observation = ResponseObservation(problem, rollout, response, answer, correct)
+        if measurements:
+            observation = replace(observation, measurements={
+                name: measure(observation, self.renderer, self.decode) for name, measure in measurements.items()
+            })
+        return observation
 
     def correct(self, problem: Problem, rollout: Rollout) -> bool:
         return self.observe(problem, rollout).correct

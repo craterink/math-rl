@@ -10,6 +10,7 @@ from typing import Generic, Protocol, TypeVar
 
 import tinker
 
+from tinker_workflows.evaluation.observations import Rollout as Rollout
 from tinker_workflows.training.configs import TinkerLoRABackendConfig
 from tinker_workflows.training.rl_loss import (
     RLLossName,
@@ -34,14 +35,6 @@ class SamplingParams:
     temperature: float
     stop_tokens: tuple[int, ...] = ()
     seed: int | None = None
-
-
-@dataclass(frozen=True)
-class Rollout:
-    tokens: list[int]
-    logprobs: list[float]
-    stop_reason: str
-    sequence_id: str | None = None
 
 
 @dataclass(frozen=True)

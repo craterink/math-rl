@@ -20,6 +20,16 @@ class ModelFamily:
         return AutoTokenizer.from_pretrained(self.model.tokenizer_id, revision=self.model.tokenizer_revision)
 
 
+class GptOssFamily(ModelFamily):
+    def tokenizer(self):
+        tokenizer = super().tokenizer()
+        # Freeze the template date so identical prompts remain replayable.
+        tokenizer.chat_template = tokenizer.chat_template.replace(
+            'strftime_now("%Y-%m-%d")', '"2026-12-21"'
+        )
+        return tokenizer
+
+
 FAMILIES: dict[str, ModelFamily] = {
     "nemotron": ModelFamily(
         ModelConfiguration(
@@ -28,5 +38,9 @@ FAMILIES: dict[str, ModelFamily] = {
             "a9904d24bcc1d289a1950fa9d2b978c47cf903b9",
         ),
         effort=None,
+    ),
+    "gpt-oss": GptOssFamily(
+        ModelConfiguration("openai/gpt-oss-120b", "openai/gpt-oss-120b", "b5c939de8f754692c1647ca79fbf85e8c1e70f8a"),
+        visible_start="<|channel|>final<|message|>",
     ),
 }

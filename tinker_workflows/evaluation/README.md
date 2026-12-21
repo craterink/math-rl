@@ -1,5 +1,7 @@
 # Tinker runner
 
+Use [Modal](../training/modal/README.md) with `--backend modal` for a self-hosted GPU policy.
+
 Run math evaluations with a Tinker-hosted chat model or a saved sampler checkpoint. By default the runner samples once per question at temperature 1.0, grades the last visible box with Math Verify, and saves completions and grades to JSONL.
 
 Pass `--split` to select a split published by the benchmark. **Bold** marks the evaluator default. Counts are source rows before filtering.

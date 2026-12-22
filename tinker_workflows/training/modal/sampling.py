@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, cast
 
 import torch
 from transformers import LogitsProcessor
 from torch.nn import functional as F
 from transformers import (
-    GenerationConfig, TemperatureLogitsWarper, TopKLogitsWarper, TopPLogitsWarper,
+    GenerationConfig, PreTrainedModel, TemperatureLogitsWarper, TopKLogitsWarper, TopPLogitsWarper,
 )
 
 from ..backend import Rollout, SamplingParams
+
+if TYPE_CHECKING:
+    from peft import PeftModel
 
 
 def _left_pad(prompts: Sequence[list[int]], pad: int, device: torch.device) -> tuple[torch.Tensor, torch.Tensor]:
@@ -85,3 +89,33 @@ def _processors(params: SamplingParams, scores: _SampleScores):
         processors.append(TopPLogitsWarper(params.top_p))
     # The recorded probabilities must reflect the distribution used to draw.
     return [*processors, scores]
+
+
+class TorchSampler:
+    def __init__(self, model: PreTrainedModel | PeftModel) -> None:
+        self.model = model.eval()
+        self.device = next(model.parameters()).device
+
+    @torch.inference_mode()
+    def _draw_batch(self, prompts: Sequence[list[int]], params: SamplingParams) -> list[Rollout]:
+        config = _generation_config(cast(GenerationConfig, self.model.generation_config), params)
+        ids, mask = _left_pad(prompts, config.pad_token_id, self.device)
+        scores = _SampleScores()
+        # PEFT forwards generation dynamically to the wrapped causal model.
+        generate = cast(Callable, self.model.generate)
+        result = generate(
+            input_ids=ids, attention_mask=mask, generation_config=config,
+            logits_processor=_processors(params, scores),
+        )
+        # generate returns the padded prompt followed by its completion.
+        generated = result.sequences[:, ids.shape[1]:]
+        if config.do_sample:
+            values = scores.finish(generated[:, -1])
+        else:
+            # Greedy decoding assigns all probability mass to one token.
+            values = [[0.0] * generated.shape[1] for _ in prompts]
+        stops = frozenset(config.eos_token_id or ())
+        return [
+            _rollout(tokens, logprobs, stops)
+            for tokens, logprobs in zip(generated.tolist(), values, strict=True)
+        ]

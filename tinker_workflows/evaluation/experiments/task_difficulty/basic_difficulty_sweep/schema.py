@@ -6,7 +6,12 @@ from pydantic import Field
 
 from tinker_workflows.experiments.results import ExperimentResult
 
-OUTPUT = Path("experiment_outputs/task_difficulty/inkling_difficulty/results.jsonl")
+ROOT = Path("experiment_outputs/task_difficulty")
+LEGACY = ROOT / "inkling_difficulty"
+OUTPUT = ROOT / "basic_difficulty_sweep" / "results.jsonl"
+# Continue using existing downloads and archived results after the rename.
+if not OUTPUT.parent.exists() and LEGACY.exists():
+    OUTPUT = LEGACY / OUTPUT.name
 
 
 class DifficultyResult(ExperimentResult):

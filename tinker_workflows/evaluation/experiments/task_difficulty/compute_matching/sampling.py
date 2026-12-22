@@ -1,6 +1,6 @@
 """Sample bounded natural completions in deterministic continuation blocks."""
 import asyncio
-from contextlib import nullcontext
+from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
 
 from tml_renderers import renderers
@@ -18,7 +18,6 @@ from tinker_workflows.training.evaluation import PolicyEvaluator
 from ..basic_difficulty_sweep.schema import CACHE
 from .configs import SamplingConfig
 from .schema import LengthSample
-
 
 
 async def sample_completion(
@@ -49,8 +48,9 @@ class LengthJob:
     seed: int
 
 
-async def sample_lengths(config: SamplingConfig, jobs: list[LengthJob], *, replay: bool = False) -> list[LengthSample]:
-    """Measure calibration jobs with the same model, renderer and cache as the probe runs."""
+@asynccontextmanager
+async def open_natural_sampler(config: SamplingConfig, *, replay: bool = False):
+    """Use identical rendering, stop policy and cached sampling at both stages."""
     profile = MODEL_PROFILES[config.model]
     tokenizer = load_tokenizer(profile)
     renderer = getattr(renderers, profile.renderer_name)()
@@ -65,8 +65,12 @@ async def sample_lengths(config: SamplingConfig, jobs: list[LengthJob], *, repla
         base_model=profile.model_id, concurrency=config.concurrency,
     ).open()
     async with session as backend:
-        sampler = CachedSampler(cache, backend)
+        yield CachedSampler(cache, backend), evaluator, stops
 
+
+async def sample_lengths(config: SamplingConfig, jobs: list[LengthJob], *, replay: bool = False) -> list[LengthSample]:
+    """Measure calibration jobs with the same model, renderer and cache as the probe runs."""
+    async with open_natural_sampler(config, replay=replay) as (sampler, evaluator, stops):
         async def measure(job: LengthJob) -> LengthSample:
             rollout = await sample_completion(
                 sampler, evaluator.prompt(job.problem), budget=config.reasoning_budget,

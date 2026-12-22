@@ -22,7 +22,7 @@ from .schema import OUTPUT_DIR, PerturbationResult
 from .trajectory import ThinkingPrefix, continue_thinking
 
 MODELS = ("Qwen3.5-4B", "Qwen3.5-9B", "Qwen3.6-35B-A3B", "Qwen3.5-397B-A17B")
-GROUPS = ("variation", "distraction", "intervention", "roleplay")
+GROUPS = ("variation", "distraction", "intervention", "roleplay", "budget", "distance")
 
 
 @dataclass(frozen=True)
@@ -58,7 +58,7 @@ class PerturbationSweep(ReproducibleExperiment[PerturbationConfig, PerturbationR
         panel = load_panel()
         inserted = {(r["i"], r["arm"]): r["insert"] for r in
                     json.loads((ROOT / "intervention.json").read_text())}
-        edits = {} if config.group == "intervention" else load_question_edits(config.group)
+        edits = load_question_edits(config.group) if config.group in ("variation", "distraction", "roleplay") else {}
         cache = RolloutCache(CACHE, model_id)
         session = nullcontext(None) if self.replay else TinkerManagedBackend.sampling(
             base_model=model_id, concurrency=config.concurrency,
@@ -74,6 +74,45 @@ class PerturbationSweep(ReproducibleExperiment[PerturbationConfig, PerturbationR
             async def evaluate(problem: FreeResponseProblem, draw: int):
                 i = problem.eval_index
                 draw_seed = seed + draw * 10000 + i
+                if config.group in ("budget", "distance"):
+                    prompt, first = await opening(problem, draw_seed)
+                    async def score(arm, prefix, added=0, exposed=True):
+                        rollout = await cache.sample(
+                            sampler, [*prompt, *prefix.tokens, *answer_header],
+                            SamplingParams(128, 1., (end,), draw_seed + 3000),
+                        )
+                        return PerturbationResult(
+                            model=config.model, eval_index=i, draw=draw, arm=arm,
+                            correct=answer.observe(problem, rollout).correct,
+                            thinking_tokens=prefix.generated, inserted_tokens=added, exposed=exposed,
+                        )
+                    if config.group == "budget":
+                        middle = await continue_thinking(cache, sampler, prompt, first, 150, stops, draw_seed + 1000)
+                        prefix = await continue_thinking(cache, sampler, prompt, middle, 1024, stops, draw_seed + 2000)
+                        results = [await score("1024", prefix)]
+                        for budget in (2048, 4096):
+                            prefix = await continue_thinking(cache, sampler, prompt, prefix, budget, stops, draw_seed + 4000 + budget)
+                            results.append(await score(str(budget), prefix))
+                        return results
+                    from .placement import boundary, conditions
+                    if first.ended:
+                        clean = await score("clean", first, exposed=False)
+                        return [clean.model_copy(update={"arm": arm}) for arm in
+                                ("clean", "related", "math", "prose", "shuffle", "gibberish")]
+                    jobs = conditions(tokenizer, i)
+                    position = boundary(tokenizer, first.tokens)
+                    if position is not None:
+                        jobs.update(boundary=(position, jobs["prose"][1]), boundary_control=(position, []))
+                    results = []
+                    for arm, (at, extra) in jobs.items():
+                        prefix = ThinkingPrefix(first.tokens[:at], at)
+                        middle = await continue_thinking(
+                            cache, sampler, prompt, prefix, 150, stops, draw_seed + 1000, insert=tuple(extra),
+                        )
+                        tail = await continue_thinking(cache, sampler, prompt, middle, 1024, stops, draw_seed + 2000)
+                        results.append(await score(arm, tail, len(extra)))
+                    return results
+
                 shared = await opening(problem, draw_seed) if config.group == "intervention" else None
                 arms = ("base", "pulse", "noise", "error") if shared else tuple(
                     arm for index, arm in edits if index == i
@@ -113,7 +152,7 @@ async def main():
     parser.add_argument("--group", choices=GROUPS, required=True)
     parser.add_argument("--replay", action="store_true")
     args = parser.parse_args()
-    config = PerturbationConfig(args.model, args.group)
+    config = PerturbationConfig(args.model, args.group, draws=1 if args.group == "distance" else 2)
     await PerturbationSweep(replay=args.replay).run(
         config, OUTPUT_DIR / config.model / f"{config.group}.jsonl", seed=config.seed, configuration=asdict(config),
     )

@@ -9,7 +9,6 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import cast
 
-from transformers import AutoTokenizer
 from tml_renderers.renderers import Inkling2
 
 from tinker_workflows.data.problem import Problem
@@ -18,6 +17,7 @@ from tinker_workflows.evaluation.decoding import make_tml_response_decoder
 from tinker_workflows.evaluation.formatting import BOXED, InstantBoxedAnswerFormatter
 from tinker_workflows.evaluation.observations import first_correct_token
 from tinker_workflows.evaluation.rendering import MessageRenderer
+from tinker_workflows.evaluation.tokenizers import load_tokenizer
 from tinker_workflows.experiments.experiment import ReproducibleExperiment
 from tinker_workflows.training.backend import SamplingParams, TinkerManagedBackend
 from tinker_workflows.training.evaluation import PolicyEvaluator
@@ -39,7 +39,7 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
         self, config: DifficultyConfig, seed: int,
     ) -> list[DifficultyResult]:
         panel = list(load_benchmark_panel(config.panel, seed=seed))
-        tokenizer = AutoTokenizer.from_pretrained(config.model.tokenizer_id, revision=config.model.tokenizer_revision)
+        tokenizer = load_tokenizer(config.model)
         _, parser = Inkling2().render_for_completion([])
         decode = make_tml_response_decoder(parser)
         reasoning = PolicyEvaluator(

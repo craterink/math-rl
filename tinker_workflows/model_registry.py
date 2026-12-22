@@ -40,6 +40,7 @@ MODEL_PROFILES = {
     "kimi26": ModelProfile(
         "moonshotai/Kimi-K2.6:peft:131072", "KimiK25",
         "moonshotai/Kimi-K2.6", "7eb5002f6aadc958aed6a9177b7ed26bb94011bb",
+        tokenizer_kwargs={"vocab_file": "tiktoken.model"},
     ),
     "kimi31": ModelProfile(
         "moonshotai/Kimi-K3.1-Pro:peft:262144", "KimiK31Pro",

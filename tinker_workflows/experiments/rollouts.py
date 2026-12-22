@@ -5,7 +5,7 @@ import hashlib
 import json
 import sqlite3
 from contextlib import closing
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from tinker_workflows.training.backend import FixedPolicySampler, Rollout, SamplingParams
@@ -74,3 +74,15 @@ class RolloutCache:
         cached = self._get(request_json)
         assert cached is not None
         return cached
+
+
+
+@dataclass(frozen=True)
+class CachedSampler:
+    """Adapt the shared cache to callers that only need sample_one."""
+
+    cache: RolloutCache
+    sampler: FixedPolicySampler | None
+
+    async def sample_one(self, prompt: list[int], parameters: SamplingParams) -> Rollout:
+        return await self.cache.sample(self.sampler, prompt, parameters)

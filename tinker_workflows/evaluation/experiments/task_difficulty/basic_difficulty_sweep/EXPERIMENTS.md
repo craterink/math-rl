@@ -29,12 +29,12 @@ Accuracy was already near ceiling on MATH. **Time to a correct answer still sepa
 From the repository root with the [evaluation dependencies](../../../requirements.txt), Matplotlib and a Tinker key, run
 
 ```sh
-python -m tinker_workflows.evaluation.experiments.task_difficulty.inkling_difficulty.run
-python -m tinker_workflows.evaluation.experiments.task_difficulty.inkling_difficulty.plot
+python -m tinker_workflows.evaluation.experiments.task_difficulty.basic_difficulty_sweep.run
+python -m tinker_workflows.evaluation.experiments.task_difficulty.basic_difficulty_sweep.plot
 ```
 
 The runner loads the benchmark registry, renders problems through `MessageRenderer`, and samples token-level rollouts using `TinkerManagedBackend.sampling` and `PolicyEvaluator`. The single-seed run used 376 sampling calls and generated 353,436 output tokens on Tinker’s free Inkling deployment.
 
-The runner writes the completed stage’s typed results to `experiment_outputs/task_difficulty/inkling_difficulty/results.jsonl` and records the configuration and output schema in its manifest. Run the plotting command against saved results, or run evaluation again to produce a fresh complete result file. The plotting command validates saved records against `DifficultyResult` and regenerates the figures without sampling.
+The runner writes the completed stage’s typed results to `experiment_outputs/task_difficulty/basic_difficulty_sweep/results.jsonl` and records the configuration and output schema in its manifest. Run the plotting command against saved results, or run evaluation again to produce a fresh complete result file. The plotting command validates saved records against `DifficultyResult` and regenerates the figures without sampling.
 
 The research figure styling draws inspiration from [Anthropic’s pretraining misalignment plots](https://alignment.anthropic.com/2026/pretraining-misalignment/#situational-awareness-can-occur-in-pt-models).

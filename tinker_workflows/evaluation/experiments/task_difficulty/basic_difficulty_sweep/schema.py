@@ -23,5 +23,5 @@ class DifficultyResult(ExperimentResult):
     instant_correct: bool
 
 
-def results_path(name: str) -> Path:
-    return OUTPUT_DIR / name / "results.jsonl"
+def results_path(name: str, output_dir: Path = OUTPUT_DIR) -> Path:
+    return output_dir / name / "results.jsonl"

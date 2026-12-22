@@ -9,7 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import cast
 
-from tml_renderers.renderers import Inkling2
+from tml_renderers import renderers
 
 from tinker_workflows.data.problem import Problem
 from tinker_workflows.data.selection import load_benchmark_panel
@@ -40,7 +40,8 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
     ) -> list[DifficultyResult]:
         panel = list(load_benchmark_panel(config.panel, seed=seed))
         tokenizer = load_tokenizer(config.model)
-        _, parser = Inkling2().render_for_completion([])
+        renderer = getattr(renderers, config.model.renderer_name)()
+        _, parser = renderer.render_for_completion([])
         decode = make_tml_response_decoder(parser)
         reasoning = PolicyEvaluator(
             MessageRenderer(BOXED), tokenizer, decode,
@@ -51,6 +52,11 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
             lambda tokens: config.instant_prefix + tokenizer.decode(tokens, skip_special_tokens=False),
             chat_template_kwargs={"reasoning_effort": config.reasoning_effort},
         )
+        native_stops = renderer.stop()
+        if not isinstance(native_stops, list) or not all(isinstance(token, int) for token in native_stops):
+            raise ValueError("Expected token-ID stops from the model renderer")
+        stops = tuple(dict.fromkeys((*reasoning.stop_tokens, *native_stops)))
+
         cache = RolloutCache(CACHE, config.model.model_id)
         session = nullcontext(None) if self.replay else TinkerManagedBackend.sampling(
             base_model=config.model.model_id, concurrency=config.concurrency,
@@ -61,15 +67,14 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
                 reasoning_rollout = await cache.sample(
                     sampler,
                     reasoning.prompt(problem),
-                    SamplingParams(config.reasoning_budget, config.temperature, reasoning.stop_tokens, seed),
+                    SamplingParams(config.reasoning_budget, config.temperature, stops, seed),
                 )
 
                 # Sample a separate instant answer, starting inside the answer box.
                 instant_prompt = instant.prompt(problem, assistant_prefix=config.instant_prefix)
-                instant_stops = (*instant.stop_tokens, instant.tokenizer.convert_tokens_to_ids("<|end_message|>"))
                 instant_rollout = await cache.sample(
                     sampler,
-                    instant_prompt, SamplingParams(config.instant_budget, config.temperature, instant_stops, seed),
+                    instant_prompt, SamplingParams(config.instant_budget, config.temperature, stops, seed),
                 )
 
                 # Grade both responses and measure the first correct reasoning token.

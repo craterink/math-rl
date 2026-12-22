@@ -6,6 +6,9 @@ from tinker_workflows.data.selection import BenchmarkSelection
 from tinker_workflows.model_registry import INKLING_2_MINI_FREE, ModelProfile
 
 
+from ..panel import DEFAULT_PANEL
+
+
 @dataclass(frozen=True)
 class InklingExperimentConfig:
     model: ModelProfile = INKLING_2_MINI_FREE
@@ -15,8 +18,4 @@ class InklingExperimentConfig:
     instant_prefix: str = r"\boxed{"
     seed: int = 94
     concurrency: int = 12
-    panel: tuple[BenchmarkSelection, ...] = (
-        *(BenchmarkSelection("math500", f"L{level}", level=level, sample_size=25) for level in range(1, 6)),
-        BenchmarkSelection("aime2026", "AIME", index_offset=6000),
-        BenchmarkSelection("hmmt_feb2026", "HMMT", index_offset=7000),
-    )
+    panel: tuple[BenchmarkSelection, ...] = DEFAULT_PANEL

@@ -35,6 +35,8 @@ class SamplingParams:
     temperature: float
     stop_tokens: tuple[int, ...] = ()
     seed: int | None = None
+    top_p: float = 1.0
+    top_k: int = -1
 
 
 @dataclass(frozen=True)
@@ -117,6 +119,7 @@ class TinkerSamplingBackend(FixedPolicySampler):
         sampler = self._client
         sampling = tinker.SamplingParams(
             max_tokens=parameters.max_tokens, temperature=parameters.temperature,
+            top_p=parameters.top_p, top_k=parameters.top_k,
             stop=list(parameters.stop_tokens) or None, seed=parameters.seed,
         )
 

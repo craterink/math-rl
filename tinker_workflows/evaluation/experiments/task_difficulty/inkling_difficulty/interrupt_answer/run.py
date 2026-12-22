@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 from transformers import AutoTokenizer
 
@@ -77,6 +78,13 @@ class InklingInterruptAnswer(ReproducibleExperiment[InterruptAnswerConfig, Inter
             async with asyncio.TaskGroup() as tasks:
                 evaluations = [tasks.create_task(evaluate(group, problem)) for group, problem in panel]
             return [row for evaluation in evaluations for row in evaluation.result()]
+
+
+    @classmethod
+    def generate_artifacts(cls, results: list[InterruptAnswerResult], output_dir: Path) -> None:
+        from .plot import plot
+
+        plot(results, output_dir)
 
 
 async def main() -> None:

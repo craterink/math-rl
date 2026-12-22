@@ -20,12 +20,12 @@ def encode_chat(
     tokenizer: PreTrainedTokenizerBase, messages: list[Message], *, add_generation_prompt: bool,
     **chat_template_kwargs: Any,
 ) -> list[int]:
-    # Transformers' annotations don't distinguish a single un-tokenized conversation.
     conversation = cast(list[dict[str, str]], messages)
-    text = cast(str, tokenizer.apply_chat_template(
-        conversation, tokenize=False, add_generation_prompt=add_generation_prompt, **chat_template_kwargs,
+    return cast(list[int], tokenizer.apply_chat_template(
+        conversation, tokenize=True, return_dict=False,
+        add_generation_prompt=add_generation_prompt, **chat_template_kwargs,
     ))
-    return tokenizer.encode(text, add_special_tokens=False)
+
 
 
 @dataclass(frozen=True)
@@ -54,10 +54,18 @@ class PolicyEvaluator:
     def encode_messages(
         self, messages: list[Message], *, add_generation_prompt: bool, continue_final_message: bool = False,
     ) -> list[int]:
-        return encode_chat(
+        tokens = encode_chat(
             self.tokenizer, messages, add_generation_prompt=add_generation_prompt,
             continue_final_message=continue_final_message, **self.chat_template_kwargs,
         )
+        if continue_final_message:
+            prefix = messages[-1]["content"]
+            # Some custom tokenizers ignore continue_final_message.
+            while tokens and not self.tokenizer.decode(tokens, skip_special_tokens=False).endswith(prefix):
+                tokens.pop()
+            if not tokens:
+                raise ValueError("Chat template failed to render the assistant prefix")
+        return tokens
 
     def prompt(self, problem: Problem, *, assistant_prefix: str = "") -> list[int]:
         messages = self.renderer.render(problem)

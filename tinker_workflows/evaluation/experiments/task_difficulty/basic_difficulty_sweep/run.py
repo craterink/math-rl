@@ -51,6 +51,9 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
             lambda tokens: config.instant_prefix + tokenizer.decode(tokens, skip_special_tokens=False),
             chat_template_kwargs={"reasoning_effort": config.reasoning_effort},
         )
+        def params(budget: int, stops: tuple[int, ...]) -> SamplingParams:
+            return SamplingParams(budget, config.temperature, stops, seed, top_p=config.top_p, top_k=config.top_k)
+
         cache = RolloutCache(CACHE, config.model.model_id)
         session = nullcontext(None) if self.replay else TinkerManagedBackend.sampling(
             base_model=config.model.model_id, concurrency=config.concurrency,
@@ -61,7 +64,7 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
                 reasoning_rollout = await cache.sample(
                     sampler,
                     reasoning.prompt(problem),
-                    SamplingParams(config.reasoning_budget, config.temperature, reasoning.stop_tokens, seed),
+                    params(config.reasoning_budget, reasoning.stop_tokens),
                 )
 
                 # Sample a separate instant answer, starting inside the answer box.
@@ -69,7 +72,7 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
                 instant_stops = (*instant.stop_tokens, instant.tokenizer.convert_tokens_to_ids("<|end_message|>"))
                 instant_rollout = await cache.sample(
                     sampler,
-                    instant_prompt, SamplingParams(config.instant_budget, config.temperature, instant_stops, seed),
+                    instant_prompt, params(config.instant_budget, instant_stops),
                 )
 
                 # Grade both responses and measure the first correct reasoning token.

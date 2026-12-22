@@ -1,0 +1,252 @@
+[
+  {
+    "i": 496,
+    "arm": "noise",
+    "insert": "The library keeps the old newspapers beside the reading room."
+  },
+  {
+    "i": 496,
+    "arm": "error",
+    "insert": "The real part of the numerator after substitution is 3."
+  },
+  {
+    "i": 111,
+    "arm": "noise",
+    "insert": "The museum displays its pottery collection in the eastern gallery."
+  },
+  {
+    "i": 111,
+    "arm": "error",
+    "insert": "There are 21 ways to select the three boys from seven."
+  },
+  {
+    "i": 420,
+    "arm": "noise",
+    "insert": "The conductor keeps a spare baton inside the instrument case."
+  },
+  {
+    "i": 420,
+    "arm": "error",
+    "insert": "The sum of the squared components of vector b is 45."
+  },
+  {
+    "i": 483,
+    "arm": "noise",
+    "insert": "The garden path passes behind the greenhouse and the orchard."
+  },
+  {
+    "i": 483,
+    "arm": "error",
+    "insert": "The area divided by the product of sides b and c is 8/17."
+  },
+  {
+    "i": 464,
+    "arm": "noise",
+    "insert": "The ticket office opens before the first morning train arrives."
+  },
+  {
+    "i": 464,
+    "arm": "error",
+    "insert": "The first equation gives a difference of squares equal to 12."
+  },
+  {
+    "i": 283,
+    "arm": "noise",
+    "insert": "The harbor lighthouse stands beside the main entrance to the bay."
+  },
+  {
+    "i": 283,
+    "arm": "error",
+    "insert": "The numerator of the mixed number in eighths is 35."
+  },
+  {
+    "i": 342,
+    "arm": "noise",
+    "insert": "The bakery displays fresh bread in the window each morning."
+  },
+  {
+    "i": 342,
+    "arm": "error",
+    "insert": "Multiplying the lower bound by seven gives 1.25."
+  },
+  {
+    "i": 128,
+    "arm": "noise",
+    "insert": "The narrow trail runs through the forest toward the lake."
+  },
+  {
+    "i": 128,
+    "arm": "error",
+    "insert": "The first 27 days contain eight complete three-day periods."
+  },
+  {
+    "i": 486,
+    "arm": "noise",
+    "insert": "The village market occupies the plaza beside the town hall."
+  },
+  {
+    "i": 486,
+    "arm": "error",
+    "insert": "The shortest possible cube has a side length of 3 inches."
+  },
+  {
+    "i": 6,
+    "arm": "noise",
+    "insert": "The old railway station now houses a collection of photographs."
+  },
+  {
+    "i": 6,
+    "arm": "error",
+    "insert": "Three consecutive integers with middle term five sum to 12."
+  },
+  {
+    "i": 439,
+    "arm": "noise",
+    "insert": "The concert hall has wooden panels along the back wall."
+  },
+  {
+    "i": 439,
+    "arm": "error",
+    "insert": "The remainder upon dividing this polynomial by x minus one is zero."
+  },
+  {
+    "i": 471,
+    "arm": "noise",
+    "insert": "The bookshop keeps its travel guides near the front desk."
+  },
+  {
+    "i": 471,
+    "arm": "error",
+    "insert": "The eight students scoring ninety contributed 760 points in total."
+  },
+  {
+    "i": 339,
+    "arm": "noise",
+    "insert": "The theater stores its costumes backstage in a separate room."
+  },
+  {
+    "i": 339,
+    "arm": "error",
+    "insert": "The reflection sends a point one unit above k to k itself."
+  },
+  {
+    "i": 304,
+    "arm": "noise",
+    "insert": "The gallery displays the original sketches alongside the finished paintings."
+  },
+  {
+    "i": 304,
+    "arm": "error",
+    "insert": "Polynomial division by x plus one leaves a remainder of 5."
+  },
+  {
+    "i": 61,
+    "arm": "noise",
+    "insert": "The ferry leaves the harbor just before sunset each evening."
+  },
+  {
+    "i": 61,
+    "arm": "error",
+    "insert": "The product of the three positive roots is 25."
+  },
+  {
+    "i": 393,
+    "arm": "noise",
+    "insert": "The post office keeps its stamps behind the main counter."
+  },
+  {
+    "i": 393,
+    "arm": "error",
+    "insert": "The mass of the baseball in kilograms is 0.015."
+  },
+  {
+    "i": 416,
+    "arm": "noise",
+    "insert": "The hiking trail follows the stream through a wooded valley."
+  },
+  {
+    "i": 416,
+    "arm": "error",
+    "insert": "The sine of eighteen degrees is exactly one quarter."
+  },
+  {
+    "i": 360,
+    "arm": "noise",
+    "insert": "The outdoor market sells fresh flowers throughout the spring season."
+  },
+  {
+    "i": 360,
+    "arm": "error",
+    "insert": "The slope between the two marked points is positive one quarter."
+  },
+  {
+    "i": 351,
+    "arm": "noise",
+    "insert": "The train passes through a tunnel just beyond the station."
+  },
+  {
+    "i": 351,
+    "arm": "error",
+    "insert": "The angle in the third cosine is 84 degrees."
+  },
+  {
+    "i": 180,
+    "arm": "noise",
+    "insert": "The courtyard fountain stands beneath the branches of an oak tree."
+  },
+  {
+    "i": 180,
+    "arm": "error",
+    "insert": "The greatest common divisor of the two given numbers is 25."
+  },
+  {
+    "i": 19,
+    "arm": "noise",
+    "insert": "The town archive stores its maps in a climate controlled room."
+  },
+  {
+    "i": 19,
+    "arm": "error",
+    "insert": "Substituting negative one into the given cubic gives a value of two."
+  },
+  {
+    "i": 90,
+    "arm": "noise",
+    "insert": "The cafe serves fresh pastries on the terrace every morning."
+  },
+  {
+    "i": 90,
+    "arm": "error",
+    "insert": "Ten divided by two thirds gives a quotient of 20."
+  },
+  {
+    "i": 338,
+    "arm": "noise",
+    "insert": "The public garden closes its gates at dusk each evening."
+  },
+  {
+    "i": 338,
+    "arm": "error",
+    "insert": "Dividing the original decimal number by six leaves remainder two."
+  },
+  {
+    "i": 389,
+    "arm": "noise",
+    "insert": "The museum entrance faces the park across the main street."
+  },
+  {
+    "i": 389,
+    "arm": "error",
+    "insert": "The square of the sine of angle R is 4/5."
+  },
+  {
+    "i": 396,
+    "arm": "noise",
+    "insert": "The painter keeps her brushes in a wooden case."
+  },
+  {
+    "i": 396,
+    "arm": "error",
+    "insert": "The outer square has a side length of 8 inches."
+  }
+]

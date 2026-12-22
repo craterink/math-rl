@@ -16,6 +16,7 @@ from tinker_workflows.data.selection import load_benchmark_panel
 from tinker_workflows.evaluation.decoding import make_tml_response_decoder
 from tinker_workflows.evaluation.formatting import BOXED, InstantBoxedAnswerFormatter
 from tinker_workflows.evaluation.observations import first_correct_token
+from tinker_workflows.model_registry import MODEL_PROFILES
 from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.evaluation.tokenizers import load_tokenizer
 from tinker_workflows.experiments.experiment import ReproducibleExperiment
@@ -39,27 +40,33 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
         self, config: DifficultyConfig, seed: int,
     ) -> list[DifficultyResult]:
         panel = list(load_benchmark_panel(config.panel, seed=seed))
-        tokenizer = load_tokenizer(config.model)
-        renderer = getattr(renderers, config.model.renderer_name)()
+        profile = MODEL_PROFILES[config.model]
+        tokenizer = load_tokenizer(profile)
+        # Fix the prompt date to reproduce the reference GPT-OSS requests.
+        if isinstance(tokenizer.chat_template, str):
+            tokenizer.chat_template = tokenizer.chat_template.replace(
+                'strftime_now("%Y-%m-%d")', '"2026-12-21"'
+            )
+        renderer = getattr(renderers, profile.renderer_name)()
         _, parser = renderer.render_for_completion([])
         decode = make_tml_response_decoder(parser)
         reasoning = PolicyEvaluator(
             MessageRenderer(BOXED), tokenizer, decode,
-            chat_template_kwargs={"reasoning_effort": config.reasoning_effort},
+            chat_template_kwargs=profile.thinking_kwargs(thinking=config.reasoning_thinking, effort=config.thinking_effort),
         )
         instant = PolicyEvaluator(
             MessageRenderer(InstantBoxedAnswerFormatter()), tokenizer,
             lambda tokens: config.instant_prefix + tokenizer.decode(tokens, skip_special_tokens=False),
-            chat_template_kwargs={"reasoning_effort": config.reasoning_effort},
+            chat_template_kwargs=profile.thinking_kwargs(thinking=config.instant_thinking, effort=config.thinking_effort),
         )
         native_stops = renderer.stop()
         if not isinstance(native_stops, list) or not all(isinstance(token, int) for token in native_stops):
             raise ValueError("Expected token-ID stops from the model renderer")
         stops = tuple(dict.fromkeys((*reasoning.stop_tokens, *native_stops)))
 
-        cache = RolloutCache(CACHE, config.model.model_id)
+        cache = RolloutCache(CACHE, profile.model_id)
         session = nullcontext(None) if self.replay else TinkerManagedBackend.sampling(
-            base_model=config.model.model_id, concurrency=config.concurrency,
+            base_model=profile.model_id, concurrency=config.concurrency,
         ).open()
         async with session as sampler:
             async def evaluate(group: str, problem: Problem) -> DifficultyResult:
@@ -111,11 +118,14 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--replay", action="store_true", help="Regrade cached draws without Tinker access")
+    parser.add_argument("--model", choices=MODEL_PROFILES, default="inkling")
     args = parser.parse_args()
-    config = DifficultyConfig()
+    config = DifficultyConfig(model=args.model)
+    profile = MODEL_PROFILES[config.model]
     await BasicDifficultySweep(replay=args.replay).run(
-        config, results_path("inkling"),
-        seed=config.seed, configuration=asdict(config),
+        config, results_path(config.model), seed=config.seed,
+        configuration={**asdict(config), "deployment": profile.model_id,
+                       "renderer_version": "0.5.2", "tokenizer_revision": profile.tokenizer_revision},
     )
 
 

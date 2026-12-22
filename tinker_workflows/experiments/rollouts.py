@@ -74,3 +74,10 @@ class RolloutCache:
         cached = self._get(request_json)
         assert cached is not None
         return cached
+
+
+def iter_rollouts(database: Path):
+    """Yield cached requests and rollouts from an existing database."""
+    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as conn:
+        for request, rollout in conn.execute("SELECT request, rollout FROM rollouts"):
+            yield json.loads(request), Rollout(**json.loads(gzip.decompress(rollout)))

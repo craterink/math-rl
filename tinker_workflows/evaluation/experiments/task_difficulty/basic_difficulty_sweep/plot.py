@@ -111,9 +111,10 @@ def plot(rows: list[DifficultyResult], output_dir: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", choices=MODEL_PROFILES, default="inkling")
+    parser.add_argument("--archived", action="store_true")
     args = parser.parse_args()
     model = args.model
-    source = results_path(model)
+    source = results_path(model, archived=args.archived)
     target = source.parent / "figures"
     target.mkdir(parents=True, exist_ok=True)
     plot(load_results(source, DifficultyResult), target)

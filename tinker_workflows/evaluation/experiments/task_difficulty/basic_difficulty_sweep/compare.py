@@ -11,7 +11,7 @@ from matplotlib.ticker import PercentFormatter
 from tinker_workflows.experiments.results import load_results
 
 from .plot import GROUPS, grouped
-from .schema import DifficultyResult, OUTPUT_DIR, results_path
+from .schema import DifficultyResult, results_dir, results_path
 
 SERIES = {
     "inkling": ("Inkling 2 Mini", "#087f75", "o"),
@@ -40,12 +40,12 @@ def summarize(group):
     )
 
 
-def compare(target: Path, series=SERIES):
+def compare(target: Path, series=SERIES, *, archived=False):
     fig, axes = plt.subplots(2, 2, figsize=(12, 7.6))
     fig.subplots_adjust(top=.81, bottom=.10, hspace=.46, wspace=.22)
     reference = None
     for name, (label, color, marker) in series.items():
-        rows = load_results(results_path(name), DifficultyResult)
+        rows = load_results(results_path(name, archived=archived), DifficultyResult)
         groups = grouped(rows)
         ids = {(r.group, r.eval_index) for r in rows}
         if reference is not None and ids != reference:
@@ -82,7 +82,8 @@ def compare(target: Path, series=SERIES):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--large", action="store_true", help="Compare Inkling with both GLM and Kimi pairs")
+    parser.add_argument("--archived", action="store_true")
     args = parser.parse_args()
     large = args.large
-    target = OUTPUT_DIR / ("large.png" if large else "comparison.png")
-    compare(target, LARGE if large else SERIES)
+    target = results_dir(archived=args.archived) / ("large.png" if large else "comparison.png")
+    compare(target, LARGE if large else SERIES, archived=args.archived)

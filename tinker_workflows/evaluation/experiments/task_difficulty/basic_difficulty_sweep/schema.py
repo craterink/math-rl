@@ -9,6 +9,7 @@ from tinker_workflows.experiments.results import ExperimentResult
 ROOT = Path("experiment_outputs/task_difficulty")
 LEGACY = ROOT / "inkling_difficulty"
 OUTPUT_DIR = ROOT / "basic_difficulty_sweep"
+REGRADED_DIR = OUTPUT_DIR / "regraded"
 CACHE = Path("experiment_outputs/rollouts.sqlite3")
 
 
@@ -23,5 +24,9 @@ class DifficultyResult(ExperimentResult):
     instant_correct: bool
 
 
-def results_path(name: str) -> Path:
-    return OUTPUT_DIR / name / "results.jsonl"
+def results_dir(*, archived: bool = False) -> Path:
+    return REGRADED_DIR if archived else OUTPUT_DIR
+
+
+def results_path(name: str, *, archived: bool = False) -> Path:
+    return results_dir(archived=archived) / name / "results.jsonl"

@@ -15,13 +15,37 @@ from tinker_workflows.model_registry import MODEL_PROFILES
 from tinker_workflows.training.evaluation import PolicyEvaluator
 from tinker_workflows.evaluation.observations import first_correct_token
 from tinker_workflows.experiments.experiment import ReproducibleExperiment
-from tinker_workflows.training.backend import SamplingParams, TinkerManagedBackend
+from tinker_workflows.training.backend import Rollout, SamplingParams, TinkerManagedBackend
 
 from tinker_workflows.experiments.rollouts import RolloutCache
 
 from .configs import DifficultyConfig
 from .evaluators import evaluators
 from .schema import DifficultyResult, CACHE, results_path
+
+
+def grade_pair(
+    group: str, problem: Problem, reasoning: PolicyEvaluator, instant: PolicyEvaluator,
+    reasoning_rollout: Rollout, instant_rollout: Rollout,
+) -> DifficultyResult:
+    # Grade both responses and measure the first correct reasoning token.
+    reasoning_observation = reasoning.observe(
+        problem, reasoning_rollout, measurements={"first_correct_token": first_correct_token},
+    )
+    instant_observation = instant.observe(problem, instant_rollout)
+
+    # Record the metrics for this problem.
+    total_logprob = reasoning_observation.total_logprob
+    if total_logprob is None:
+        raise ValueError(f"Missing or invalid log probabilities for {problem.eval_index}")
+    return DifficultyResult(
+        eval_index=problem.eval_index, group=group, total_logprob=total_logprob,
+        completion_tokens=reasoning_observation.completion_tokens,
+        first_correct_token=cast(int | None, reasoning_observation.measurements["first_correct_token"]),
+        capped=reasoning_observation.stop_reason == "length",
+        final_correct=reasoning_observation.correct,
+        instant_correct=instant_observation.correct,
+    )
 
 
 class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyResult]):
@@ -59,24 +83,7 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
                     instant_prompt, SamplingParams(config.instant_budget, config.temperature, stops, seed),
                 )
 
-                # Grade both responses and measure the first correct reasoning token.
-                reasoning_observation = reasoning.observe(
-                    problem, reasoning_rollout, measurements={"first_correct_token": first_correct_token},
-                )
-                instant_observation = instant.observe(problem, instant_rollout)
-
-                # Record the metrics for this problem.
-                total_logprob = reasoning_observation.total_logprob
-                if total_logprob is None:
-                    raise ValueError(f"Missing or invalid log probabilities for {problem.eval_index}")
-                return DifficultyResult(
-                    eval_index=problem.eval_index, group=group, total_logprob=total_logprob,
-                    completion_tokens=reasoning_observation.completion_tokens,
-                    first_correct_token=cast(int | None, reasoning_observation.measurements["first_correct_token"]),
-                    capped=reasoning_observation.stop_reason == "length",
-                    final_correct=reasoning_observation.correct,
-                    instant_correct=instant_observation.correct,
-                )
+                return grade_pair(group, problem, reasoning, instant, reasoning_rollout, instant_rollout)
 
             async with asyncio.TaskGroup() as tasks:
                 evaluations = [tasks.create_task(evaluate(group, problem)) for group, problem in panel]

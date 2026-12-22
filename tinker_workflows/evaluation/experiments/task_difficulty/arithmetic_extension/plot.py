@@ -15,11 +15,12 @@ from tinker_workflows.evaluation.metrics import monotone_fit, tokens_to_fraction
 from tinker_workflows.experiments.plotting_utils import PLOT_STYLE, PURPLE, TERRACOTTA, TEXT
 from tinker_workflows.experiments.results import load_results
 
-from .schema import ArithmeticResult, results_path
+from ..compute_matching.schema import ComputeResult
+from .schema import results_path
 
 
-def summarize(rows: Sequence[ArithmeticResult]) -> dict[str, tuple[list[int], list[float], float, float]]:
-    groups: dict[str, list[ArithmeticResult]] = defaultdict(list)
+def summarize(rows: Sequence[ComputeResult]) -> dict[str, tuple[list[int], list[float], float, float]]:
+    groups: dict[str, list[ComputeResult]] = defaultdict(list)
     for row in rows:
         groups[row.group].append(row)
     summary = {}
@@ -30,7 +31,7 @@ def summarize(rows: Sequence[ArithmeticResult]) -> dict[str, tuple[list[int], li
         if any([probe.budget for probe in row.probes] != budgets for row in records):
             raise ValueError(f"Inconsistent probe budgets for {group}")
         accuracy = [mean(row.probes[index].correct for row in records) for index in range(len(budgets))]
-        per_question: dict[int, list[ArithmeticResult]] = defaultdict(list)
+        per_question: dict[int, list[ComputeResult]] = defaultdict(list)
         for row in records:
             if row.correct and not row.capped:
                 per_question[row.eval_index].append(row)
@@ -40,9 +41,9 @@ def summarize(rows: Sequence[ArithmeticResult]) -> dict[str, tuple[list[int], li
     return summary
 
 
-def plot(rows: list[ArithmeticResult], output_dir: Path) -> None:
+def plot(rows: list[ComputeResult], output_dir: Path) -> None:
     summary = summarize(rows)
-    operations = {row.group: row.operations for row in rows}
+    operations = {row.group: row.extension_size for row in rows}
     labels = {
         group: f"L1 + {operations[group]}" if group in ("Short", "Long") else group
         for group in summary
@@ -83,4 +84,4 @@ if __name__ == "__main__":
     parser.add_argument("--model", default="inkling")
     args = parser.parse_args()
     source = results_path(args.model)
-    plot(load_results(source, ArithmeticResult), source.parent)
+    plot(load_results(source, ComputeResult), source.parent)

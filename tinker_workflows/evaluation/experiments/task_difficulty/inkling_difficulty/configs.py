@@ -3,12 +3,12 @@
 from dataclasses import dataclass
 
 from tinker_workflows.data.selection import BenchmarkSelection
-from tinker_workflows.tinker_models import INKLING_2_MINI_FREE, ModelConfiguration
+from tinker_workflows.model_registry import INKLING_2_MINI_FREE, ModelProfile
 
 
 @dataclass(frozen=True)
 class InklingExperimentConfig:
-    model: ModelConfiguration = INKLING_2_MINI_FREE
+    model: ModelProfile = INKLING_2_MINI_FREE
     instant_budget: int = 128
     temperature: float = 1.0
     reasoning_effort: str = "minimal"

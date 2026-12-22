@@ -42,7 +42,7 @@ def make_tml_response_decoder(parser: Parser) -> Callable[[list[int]], str]:
         with parser.parse_stream() as stream:
             try:
                 updates = stream.feed(tokens)
-            except ParseError:
+            except (ParseError, ValueError):
                 return ""
         return "".join(
             update.content.text

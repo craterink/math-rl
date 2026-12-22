@@ -1,5 +1,6 @@
 """Render the paired comparison from validated per-question measurements."""
 
+import argparse
 import math
 from collections.abc import Callable
 from pathlib import Path
@@ -14,20 +15,26 @@ from tinker_workflows.experiments.plotting_utils import (
 )
 from tinker_workflows.experiments.results import load_results
 
-from .schema import DifficultyResult, OUTPUT
+from tinker_workflows.evaluation.model_profiles import MODEL_PROFILES
+from .schema import DifficultyResult, results_path
 
 MATH_LEVELS = [f"L{level}" for level in range(1, 6)]
 CONTESTS = ["AIME", "HMMT"]
 GROUPS = MATH_LEVELS + CONTESTS
 
 
-def plot(rows: list[DifficultyResult], output_dir: Path) -> None:
+def grouped(rows: list[DifficultyResult]) -> list[list[DifficultyResult]]:
     # Group questions in benchmark order and check coverage.
     rows = sorted(rows, key=lambda row: row.eval_index)
     groups = [[row for row in rows if row.group == group] for group in GROUPS]
     if len({row.eval_index for row in rows}) != 188 or list(map(len, groups)) != [25] * 5 + [30, 33]:
         raise ValueError("Expected all 188 distinct questions")
 
+    return groups
+
+
+def plot(rows: list[DifficultyResult], output_dir: Path) -> None:
+    groups = grouped(rows)
     # Reuse the same jittered question positions across the scatter panels.
     group_positions = range(len(GROUPS))
     math_count = len(MATH_LEVELS)
@@ -102,4 +109,10 @@ def plot(rows: list[DifficultyResult], output_dir: Path) -> None:
 
 
 if __name__ == "__main__":
-    plot(load_results(OUTPUT, DifficultyResult), Path(__file__).resolve().parent)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", choices=MODEL_PROFILES, default="inkling")
+    model = parser.parse_args().model
+    source = results_path(model)
+    target = Path(__file__).resolve().parent if model == "inkling" else source.parent / "figures"
+    target.mkdir(parents=True, exist_ok=True)
+    plot(load_results(source, DifficultyResult), target)

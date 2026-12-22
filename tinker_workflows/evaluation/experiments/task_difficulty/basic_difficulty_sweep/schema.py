@@ -1,4 +1,4 @@
-"""Typed results of the paired Inkling reasoning-budget experiment."""
+"""Typed results of the paired reasoning-budget experiment."""
 
 from pathlib import Path
 
@@ -8,10 +8,8 @@ from tinker_workflows.experiments.results import ExperimentResult
 
 ROOT = Path("experiment_outputs/task_difficulty")
 LEGACY = ROOT / "inkling_difficulty"
-OUTPUT = ROOT / "basic_difficulty_sweep" / "results.jsonl"
-# Continue using existing downloads and archived results after the rename.
-if not OUTPUT.parent.exists() and LEGACY.exists():
-    OUTPUT = LEGACY / OUTPUT.name
+OUTPUT_DIR = ROOT / "basic_difficulty_sweep"
+CACHE = Path("experiment_outputs/rollouts.sqlite3")
 
 
 class DifficultyResult(ExperimentResult):
@@ -23,3 +21,7 @@ class DifficultyResult(ExperimentResult):
     capped: bool
     final_correct: bool
     instant_correct: bool
+
+
+def results_path(name: str) -> Path:
+    return OUTPUT_DIR / name / "results.jsonl"

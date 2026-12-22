@@ -25,7 +25,7 @@ from tinker_workflows.training.evaluation import PolicyEvaluator
 from tinker_workflows.experiments.rollouts import RolloutCache
 
 from .configs import DifficultyConfig
-from .schema import DifficultyResult, OUTPUT
+from .schema import DifficultyResult, CACHE, results_path
 
 
 class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyResult]):
@@ -51,7 +51,7 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
             lambda tokens: config.instant_prefix + tokenizer.decode(tokens, skip_special_tokens=False),
             chat_template_kwargs={"reasoning_effort": config.reasoning_effort},
         )
-        cache = RolloutCache(Path("experiment_outputs/rollouts.sqlite3"), config.model.model_id)
+        cache = RolloutCache(CACHE, config.model.model_id)
         session = nullcontext(None) if self.replay else TinkerManagedBackend.sampling(
             base_model=config.model.model_id, concurrency=config.concurrency,
         ).open()
@@ -109,7 +109,7 @@ async def main() -> None:
     args = parser.parse_args()
     config = DifficultyConfig()
     await BasicDifficultySweep(replay=args.replay).run(
-        config, OUTPUT,
+        config, results_path("inkling"),
         seed=config.seed, configuration=asdict(config),
     )
 

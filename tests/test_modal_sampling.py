@@ -19,3 +19,15 @@ class SamplingTests(unittest.TestCase):
         row = _rollout([7, 3, 0], [-1., -2., -3.], stops)
         self.assertEqual((row.tokens, row.logprobs, row.stop_reason), ([7, 3], [-1., -2.], "stop"))
         self.assertEqual(_rollout([7], [-1.], stops).stop_reason, "length")
+
+    def test_record_previous_draw_and_final_draw(self):
+        import torch
+        from tinker_workflows.training.modal.sampling import _SampleScores
+
+        scores = _SampleScores()
+        first = torch.tensor([[0.2, 0.8], [0.4, 0.6]]).log()
+        second = torch.tensor([[0.3, 0.7], [0.1, 0.9]]).log()
+        self.assertIs(scores(torch.tensor([[0], [1]]), first), first)
+        scores(torch.tensor([[0, 1], [1, 0]]), second)
+        result = scores.finish(torch.tensor([0, 1]))
+        torch.testing.assert_close(torch.tensor(result).exp(), torch.tensor([[0.8, 0.3], [0.4, 0.9]]))

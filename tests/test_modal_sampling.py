@@ -81,3 +81,22 @@ class SamplingTests(unittest.TestCase):
         greedy = sampler._draw_batch(prompts, SamplingParams(3, 0, tuple(range(12))))
         self.assertEqual(greedy[0].stop_reason, "stop")
         self.assertEqual(greedy[0].logprobs, [0.0])
+
+    def test_groups_cross_batch_boundaries(self):
+        import torch
+        from tinker_workflows.training.backend import SamplingParams
+        from tinker_workflows.training.modal.sampling import TorchSampler
+
+        sampler = TorchSampler(self.tiny_model(), sampling_batch_size=3)
+        prompts = [[1], [2, 3]]
+        params = SamplingParams(3, 0.6, seed=4)
+        state = torch.random.get_rng_state()
+        groups = sampler.sample(prompts, 2, params)
+        self.assertTrue(torch.equal(state, torch.random.get_rng_state()))
+        self.assertEqual(groups, sampler.sample(prompts, 2, params))
+        self.assertEqual([len(group) for group in groups], [2, 2])
+        greedy = SamplingParams(2, 0)
+        grouped = sampler.sample(prompts, 2, greedy)
+        for prompt, group in zip(prompts, grouped, strict=True):
+            single = sampler.sample([prompt], 1, greedy)[0][0]
+            self.assertEqual(group, (single, single))

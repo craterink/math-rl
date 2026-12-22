@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
+from itertools import batched
 from typing import TYPE_CHECKING, cast
 
 import torch
@@ -92,7 +94,10 @@ def _processors(params: SamplingParams, scores: _SampleScores):
 
 
 class TorchSampler:
-    def __init__(self, model: PreTrainedModel | PeftModel) -> None:
+    def __init__(self, model: PreTrainedModel | PeftModel, sampling_batch_size: int = 16) -> None:
+        if sampling_batch_size < 1:
+            raise ValueError("Use a positive sampling batch size.")
+        self.sampling_batch_size = sampling_batch_size
         self.model = model.eval()
         self.device = next(model.parameters()).device
 
@@ -119,3 +124,21 @@ class TorchSampler:
             _rollout(tokens, logprobs, stops)
             for tokens, logprobs in zip(generated.tolist(), values, strict=True)
         ]
+
+    def sample(
+        self, prompts: Sequence[list[int]], count: int, params: SamplingParams,
+    ) -> list[tuple[Rollout, ...]]:
+        if count < 1 or params.max_tokens < 1 or any(not prompt for prompt in prompts):
+            raise ValueError("Use nonempty prompts and positive sample counts and token budgets.")
+        devices = [self.device] if self.device.type == "cuda" else []
+        with torch.random.fork_rng(devices=devices) if params.seed is not None else nullcontext():
+            if params.seed is not None:
+                torch.manual_seed(params.seed)
+            # Prompt groups can straddle GPU batches. Regroup only after all draws.
+            draws = (prompt for prompt in prompts for _ in range(count))
+            rollouts = [
+                rollout
+                for batch in batched(draws, self.sampling_batch_size)
+                for rollout in self._draw_batch(batch, params)
+            ]
+        return list(batched(rollouts, count))

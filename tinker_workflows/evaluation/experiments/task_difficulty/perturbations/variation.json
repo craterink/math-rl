@@ -1,0 +1,452 @@
+[
+  {
+    "i": 496,
+    "arm": "paraphrase",
+    "question": "Determine the modulus of $w = \\dfrac{3z+1}{5z+7}$ given that $z=1+i$.",
+    "gold": "\\frac{5}{13}"
+  },
+  {
+    "i": 496,
+    "arm": "rename",
+    "question": "Let $u = 1+i$ and $v = \\dfrac{3u+1}{5u+7}$. Find $|v|$.",
+    "gold": "\\frac{5}{13}"
+  },
+  {
+    "i": 496,
+    "arm": "numeric",
+    "question": "Let $z = 1+i$ and $w = \\dfrac{3z-3}{5z+7}$. Find $|w|$.",
+    "gold": "\\frac{3}{13}"
+  },
+  {
+    "i": 111,
+    "arm": "paraphrase",
+    "question": "For tomorrow’s group presentation, Mr. Brennan will select three boys and two girls from the seven boys and four girls in his statistics class. How many distinct groups could he select?",
+    "gold": "210"
+  },
+  {
+    "i": 111,
+    "arm": "rename",
+    "question": "Mr. Rivera has 7 boys and 4 girls in his statistics class. In how many ways can he pick 3 boys and 2 girls to give a group presentation tomorrow? (The order in which the boys and girls are chosen does not matter.)",
+    "gold": "210"
+  },
+  {
+    "i": 111,
+    "arm": "numeric",
+    "question": "Mr. Brennan has 8 boys and 4 girls in his statistics class. In how many ways can he pick 3 boys and 2 girls to give a group presentation tomorrow? (The order in which the boys and girls are chosen does not matter.)",
+    "gold": "336"
+  },
+  {
+    "i": 420,
+    "arm": "paraphrase",
+    "question": "Given $\\mathbf{a}\\cdot\\mathbf{b}=8$ and $\\mathbf{b}=\\begin{pmatrix} 2 \\\\ 6 \\\\ 3 \\end{pmatrix}$, what is the vector projection of $\\mathbf{a}$ onto $\\mathbf{b}$?",
+    "gold": "\\begin{pmatrix} 16/49 \\\\ 48/49 \\\\ 24/49 \\end{pmatrix}"
+  },
+  {
+    "i": 420,
+    "arm": "rename",
+    "question": "Find the projection of $\\mathbf{u}$ onto $\\mathbf{v} = \\begin{pmatrix} 2 \\\\ 6 \\\\ 3 \\end{pmatrix}$ if $\\mathbf{u} \\cdot \\mathbf{v} = 8.$",
+    "gold": "\\begin{pmatrix} 16/49 \\\\ 48/49 \\\\ 24/49 \\end{pmatrix}"
+  },
+  {
+    "i": 420,
+    "arm": "numeric",
+    "question": "Find the projection of $\\mathbf{a}$ onto $\\mathbf{b} = \\begin{pmatrix} 2 \\\\ 6 \\\\ 3 \\end{pmatrix}$ if $\\mathbf{a} \\cdot \\mathbf{b} = 7.$",
+    "gold": "\\begin{pmatrix} 2/7 \\\\ 6/7 \\\\ 3/7 \\end{pmatrix}"
+  },
+  {
+    "i": 483,
+    "arm": "paraphrase",
+    "question": "In triangle $ABC$, use the usual side lengths $a,b,c$. What is $\\tan A$ if the triangle has area $a^2-(b-c)^2$?",
+    "gold": "\\frac{8}{15}"
+  },
+  {
+    "i": 483,
+    "arm": "rename",
+    "question": "The area of triangle $XYZ$ is equal to $x^2 - (y - z)^2,$ where $x,$ $y,$ and $z$ are the sides of triangle $XYZ,$ as usual.  Compute $\\tan X.$",
+    "gold": "\\frac{8}{15}"
+  },
+  {
+    "i": 483,
+    "arm": "numeric",
+    "question": "The area of triangle $ABC$ is equal to $\\frac{1}{2}(a^2 - (b - c)^2),$ where $a,$ $b,$ and $c$ are the sides of triangle $ABC,$ as usual.  Compute $\\tan A.$",
+    "gold": "\\frac{4}{3}"
+  },
+  {
+    "i": 464,
+    "arm": "paraphrase",
+    "question": "Determine $x$ under the simultaneous conditions $\\log_6 (x-y) + \\log_6 (x+y) = 2$ and $\\log_y 5x = 2$.",
+    "gold": "9"
+  },
+  {
+    "i": 464,
+    "arm": "rename",
+    "question": "If $\\log_6 (u-v) + \\log_6 (u+v) = 2$ and $\\log_v 5u = 2$, then find $u$.",
+    "gold": "9"
+  },
+  {
+    "i": 464,
+    "arm": "numeric",
+    "question": "If $\\log_6 (x-y) + \\log_6 (x+y) = 2$ and $\\log_y 9x = 2$, then find $x$.",
+    "gold": "12"
+  },
+  {
+    "i": 283,
+    "arm": "paraphrase",
+    "question": "Evaluate the product $\\left(4\\dfrac{5}{8}\\right)^{55} \\cdot \\left(\\dfrac{8}{37}\\right)^{55}$.",
+    "gold": "1"
+  },
+  {
+    "i": 283,
+    "arm": "rename",
+    "question": "What is $\\left(4\\dfrac{5}{8}\\right)^{55} \\times \\left(\\dfrac{8}{37}\\right)^{55}$?",
+    "gold": "1"
+  },
+  {
+    "i": 283,
+    "arm": "numeric",
+    "question": "What is $\\left(4\\dfrac{5}{8}\\right)^{55} \\cdot \\left(\\dfrac{8}{37}\\right)^{54}$?",
+    "gold": "\\frac{37}{8}"
+  },
+  {
+    "i": 342,
+    "arm": "paraphrase",
+    "question": "Find the integer solution of $\\frac{1}{4}<\\frac{x}{7}<\\frac{1}{3}$.",
+    "gold": "2"
+  },
+  {
+    "i": 342,
+    "arm": "rename",
+    "question": "What integer $n$ satisfies $\\frac{1}{4}<\\frac{n}{7}<\\frac{1}{3}$?",
+    "gold": "2"
+  },
+  {
+    "i": 342,
+    "arm": "numeric",
+    "question": "What integer $x$ satisfies $\\frac{1}{4}<\\frac{x}{10}<\\frac{1}{3}$?",
+    "gold": "3"
+  },
+  {
+    "i": 128,
+    "arm": "paraphrase",
+    "question": "Every third day, Suzanne goes for a four-mile walk. What is her minimum possible mileage from these walks during February?",
+    "gold": "36"
+  },
+  {
+    "i": 128,
+    "arm": "rename",
+    "question": "Marie walks four miles every third day. What is the fewest number of miles she can walk in February?",
+    "gold": "36"
+  },
+  {
+    "i": 128,
+    "arm": "numeric",
+    "question": "Suzanne walks five miles every third day. What is the fewest number of miles she can walk in February?",
+    "gold": "45"
+  },
+  {
+    "i": 486,
+    "arm": "paraphrase",
+    "question": "What is the volume in cubic inches of the smallest steel cube from which a sphere of radius 3 inches can be carved?",
+    "gold": "216"
+  },
+  {
+    "i": 486,
+    "arm": "rename",
+    "question": "A steel sphere with a three-inch radius is made by removing metal from the corners of a cube that has the shortest possible side lengths. How many cubic inches are in the volume of the cube?",
+    "gold": "216"
+  },
+  {
+    "i": 486,
+    "arm": "numeric",
+    "question": "A steel sphere with a 4-inch radius is made by removing metal from the corners of a cube that has the shortest possible side lengths. How many cubic inches are in the volume of the cube?",
+    "gold": "512"
+  },
+  {
+    "i": 6,
+    "arm": "paraphrase",
+    "question": "Three successive integers add up to a positive perfect cube. What is the least possible value of that cube?",
+    "gold": "27"
+  },
+  {
+    "i": 6,
+    "arm": "rename",
+    "question": "What is the smallest positive perfect cube that can be written as the sum of 3 consecutive integers?",
+    "gold": "27"
+  },
+  {
+    "i": 6,
+    "arm": "numeric",
+    "question": "What is the smallest positive perfect cube that can be written as the sum of five consecutive integers?",
+    "gold": "125"
+  },
+  {
+    "i": 439,
+    "arm": "paraphrase",
+    "question": "Divide $x^9 + 1$ by $x - 1$ and report the polynomial quotient.",
+    "gold": "x^8 + x^7 + x^6 + x^5 + x^4 + x^3 + x^2 + x + 1"
+  },
+  {
+    "i": 439,
+    "arm": "rename",
+    "question": "Find the quotient when $x^{9} + 1$ is divided by $x + (-1).$",
+    "gold": "x^8 + x^7 + x^6 + x^5 + x^4 + x^3 + x^2 + x + 1"
+  },
+  {
+    "i": 439,
+    "arm": "numeric",
+    "question": "Find the quotient when $x^7 + 1$ is divided by $x - 1.$",
+    "gold": "x^6 + x^5 + x^4 + x^3 + x^2 + x + 1"
+  },
+  {
+    "i": 471,
+    "arm": "paraphrase",
+    "question": "Among the 30 students who took a test, 2 earned 100, 8 earned 90 and 20 earned 80. What was the mean score?",
+    "gold": "84"
+  },
+  {
+    "i": 471,
+    "arm": "rename",
+    "question": "A class of thirty students recently took a test.  If twenty students scored 80, eight students scored 90, and two students scored 100, then what was the class average (the mean) on this test?",
+    "gold": "84"
+  },
+  {
+    "i": 471,
+    "arm": "numeric",
+    "question": "A class of 30 students recently took a test.  If 20 students scored 70, 8 students scored 80, and 2 students scored 90, then what was the class average (the mean) on this test?",
+    "gold": "74"
+  },
+  {
+    "i": 339,
+    "arm": "paraphrase",
+    "question": "A parabola $y=ax^2+bx+c$ with vertex $(h,k)$ has mirror image $y=dx^2+ex+f$ across $y=k$. In terms of $k$, what is $a+b+c+d+e+f$?",
+    "gold": "2k"
+  },
+  {
+    "i": 339,
+    "arm": "rename",
+    "question": "The parabola with equation $v=au^2+bu+c$ and vertex $(h,k)$ is reflected about the line $v=k$. This results in the parabola with equation $v=du^2+eu+f$.  Express $a+b+c+d+e+f$ in terms of $k.$",
+    "gold": "2k"
+  },
+  {
+    "i": 339,
+    "arm": "numeric",
+    "question": "The parabola with equation $y=ax^2+bx+c$ and vertex $(h,k)$ is reflected about the line $y=k+1$. This results in the parabola with equation $y=dx^2+ex+f$.  Express $a+b+c+d+e+f$ in terms of $k.$",
+    "gold": "2k+2"
+  },
+  {
+    "i": 304,
+    "arm": "paraphrase",
+    "question": "For positive $x$, how small can $\\frac{(x + 5)(x + 2)}{x + 1}$ be?",
+    "gold": "9"
+  },
+  {
+    "i": 304,
+    "arm": "rename",
+    "question": "Find the minimum value of\n\\[\\frac{(u + 5)(u + 2)}{u + 1}\\]for $u > 0.$",
+    "gold": "9"
+  },
+  {
+    "i": 304,
+    "arm": "numeric",
+    "question": "Find the minimum value of\n\\[\\frac{(x + 10)(x + 2)}{x + 1}\\]for $x > 0.$",
+    "gold": "16"
+  },
+  {
+    "i": 61,
+    "arm": "paraphrase",
+    "question": "Suppose $a,b$ are real and $8x^3+4ax^2+2bx+a=0$ has three different positive roots. Determine $a$ if the base-2 logarithms of those roots add to 5.",
+    "gold": "-256"
+  },
+  {
+    "i": 61,
+    "arm": "rename",
+    "question": "For some real numbers $a$ and $b$, the equation \\[\n8t^3 + 4at^2 + 2bt + a = 0\n\\]has three distinct positive roots. If the sum of the base-2 logarithms of the roots is 5, what is the value of $a$?",
+    "gold": "-256"
+  },
+  {
+    "i": 61,
+    "arm": "numeric",
+    "question": "For some real numbers $a$ and $b$, the equation \\[\n8x^3 + 4ax^2 + 2bx + a = 0\n\\]has three distinct positive roots. If the sum of the base-2 logarithms of the roots is 4, what is the value of $a$?",
+    "gold": "-128"
+  },
+  {
+    "i": 393,
+    "arm": "paraphrase",
+    "question": "Jack throws a 150 g baseball and Jen throws a 200 g softball with equal forces. Given that force is mass times acceleration, find the ratio of the acceleration of Jen’s ball to that of Jack’s ball as a reduced fraction.",
+    "gold": "\\frac 34"
+  },
+  {
+    "i": 393,
+    "arm": "rename",
+    "question": "It's a well-known physics formula that force equals mass times acceleration.  Mia wants to throw a softball with the same force as Owen throws a baseball.  If the softball has a mass of $200$ g and the baseball has a mass of $150$ g, what is the ratio of acceleration of Mia's ball to Owen's?  Answer as a fraction in lowest terms.",
+    "gold": "\\frac 34"
+  },
+  {
+    "i": 393,
+    "arm": "numeric",
+    "question": "It's a well-known physics formula that force equals mass times acceleration.  Jen wants to throw a softball with the same force as Jack throws a baseball.  If the softball has a mass of $250$ g and the baseball has a mass of $150$ g, what is the ratio of acceleration of Jen's ball to Jack's?  Answer as a fraction in lowest terms.",
+    "gold": "\\frac{3}{5}"
+  },
+  {
+    "i": 416,
+    "arm": "paraphrase",
+    "question": "What is the exact value of $\\sin^3 18^\\circ + \\sin^2 18^\\circ$?",
+    "gold": "\\frac{1}{8}"
+  },
+  {
+    "i": 416,
+    "arm": "rename",
+    "question": "Compute $\\sin^3 \\left(18^\\circ\\right) + \\sin^2 \\left(18^\\circ\\right).$",
+    "gold": "\\frac{1}{8}"
+  },
+  {
+    "i": 416,
+    "arm": "numeric",
+    "question": "Compute $\\sin^3 30^\\circ + \\sin^2 30^\\circ.$",
+    "gold": "\\frac{3}{8}"
+  },
+  {
+    "i": 360,
+    "arm": "paraphrase",
+    "question": "What value of $b$ makes $\\begin{pmatrix} -7 \\\\ b \\end{pmatrix}$ a direction vector of the line shown?\n\n[asy]\nunitsize(0.4 cm);\n\npair A, B, L, R;\nint i, n;\n\nfor (i = -8; i <= 8; ++i) {\n  draw((i,-8)--(i,8),gray(0.7));\n  draw((-8,i)--(8,i),gray(0.7));\n}\n\ndraw((-8,0)--(8,0),Arrows(6));\ndraw((0,-8)--(0,8),Arrows(6));\n\nA = (-5,4);\nB = (-1,3);\nL = extension(A, B, (-8,0), (-8,1));\nR = extension(A, B, (8,0), (8,1));\n\ndraw(L--R, red);\n\nlabel(\"$x$\", (8,0), E);\nlabel(\"$y$\", (0,8), N);\n[/asy]",
+    "gold": "\\frac{7}{4}"
+  },
+  {
+    "i": 360,
+    "arm": "rename",
+    "question": "The following line is parameterized, so that its direction vector is of the form $\\begin{pmatrix} -7 \\\\ t \\end{pmatrix}.$  Find $t.$\n\n[asy]\nunitsize(0.4 cm);\n\npair A, B, L, R;\nint i, n;\n\nfor (i = -8; i <= 8; ++i) {\n  draw((i,-8)--(i,8),gray(0.7));\n  draw((-8,i)--(8,i),gray(0.7));\n}\n\ndraw((-8,0)--(8,0),Arrows(6));\ndraw((0,-8)--(0,8),Arrows(6));\n\nA = (-5,4);\nB = (-1,3);\nL = extension(A, B, (-8,0), (-8,1));\nR = extension(A, B, (8,0), (8,1));\n\ndraw(L--R, red);\n\nlabel(\"$x$\", (8,0), E);\nlabel(\"$y$\", (0,8), N);\n[/asy]",
+    "gold": "\\frac{7}{4}"
+  },
+  {
+    "i": 360,
+    "arm": "numeric",
+    "question": "The following line is parameterized, so that its direction vector is of the form $\\begin{pmatrix} -9 \\\\ b \\end{pmatrix}.$  Find $b.$\n\n[asy]\nunitsize(0.4 cm);\n\npair A, B, L, R;\nint i, n;\n\nfor (i = -8; i <= 8; ++i) {\n  draw((i,-8)--(i,8),gray(0.7));\n  draw((-8,i)--(8,i),gray(0.7));\n}\n\ndraw((-8,0)--(8,0),Arrows(6));\ndraw((0,-8)--(0,8),Arrows(6));\n\nA = (-5,4);\nB = (-1,3);\nL = extension(A, B, (-8,0), (-8,1));\nR = extension(A, B, (8,0), (8,1));\n\ndraw(L--R, red);\n\nlabel(\"$x$\", (8,0), E);\nlabel(\"$y$\", (0,8), N);\n[/asy]",
+    "gold": "\\frac{9}{4}"
+  },
+  {
+    "i": 351,
+    "arm": "paraphrase",
+    "question": "Evaluate the product $\\cos(2\\pi/15)\\cos(4\\pi/15)\\cos(8\\pi/15)\\cos(16\\pi/15)$ exactly.",
+    "gold": "\\frac{1}{16}"
+  },
+  {
+    "i": 351,
+    "arm": "rename",
+    "question": "Simplify\n\\[\\cos \\left( \\dfrac{2 \\pi}{15} \\right) \\cos \\left (\\dfrac {4 \\pi}{15} \\right) \\cos \\left( \\dfrac{8 \\pi}{15} \\right) \\cos \\left( \\dfrac {16 \\pi}{15} \\right).\\]",
+    "gold": "\\frac{1}{16}"
+  },
+  {
+    "i": 351,
+    "arm": "numeric",
+    "question": "Simplify\n\\[\\cos \\left( \\frac{2 \\pi}{17} \\right) \\cos \\left (\\frac {4 \\pi}{17} \\right) \\cos \\left( \\frac{8 \\pi}{17} \\right) \\cos \\left( \\frac {16 \\pi}{17} \\right).\\]",
+    "gold": "-\\frac{1}{16}"
+  },
+  {
+    "i": 180,
+    "arm": "paraphrase",
+    "question": "Count the positive common divisors of 100 and 150 that have exactly two digits.",
+    "gold": "3"
+  },
+  {
+    "i": 180,
+    "arm": "rename",
+    "question": "How many positive two-digit integers are factors of both one hundred and one hundred fifty?",
+    "gold": "3"
+  },
+  {
+    "i": 180,
+    "arm": "numeric",
+    "question": "How many positive two-digit integers are factors of both 120 and 180?",
+    "gold": "6"
+  },
+  {
+    "i": 19,
+    "arm": "paraphrase",
+    "question": "What is the least positive real $a$ for which $x^3+ax^2+ax+1=0$ has only real roots?",
+    "gold": "3"
+  },
+  {
+    "i": 19,
+    "arm": "rename",
+    "question": "Let $a$ be a positive real number such that all the roots of\n\\[t^3 + at^2 + at + 1 = 0\\]are real.  Find the smallest possible value of $a.$",
+    "gold": "3"
+  },
+  {
+    "i": 19,
+    "arm": "numeric",
+    "question": "Let $a$ be a positive real number such that all the roots of\n\\[x^3 + 2ax^2 + 2ax + 1 = 0\\]are real.  Find the smallest possible value of $a.$",
+    "gold": "\\frac{3}{2}"
+  },
+  {
+    "i": 90,
+    "arm": "paraphrase",
+    "question": "Remmy would like to use multiplication to obtain the quotient of $10$ divided by $\\frac{2}{3}$. What should he multiply $10$ by?",
+    "gold": "\\frac{3}{2}"
+  },
+  {
+    "i": 90,
+    "arm": "rename",
+    "question": "Sam wants to divide $10$ by $\\frac{2}{3}$, but he cannot remember how to do that.  By what number should he multiply $10$ to get the answer?",
+    "gold": "\\frac{3}{2}"
+  },
+  {
+    "i": 90,
+    "arm": "numeric",
+    "question": "Remmy wants to divide $10$ by $\\frac{3}{5}$, but he cannot remember how to do that.  By what number should he multiply $10$ to get the answer?",
+    "gold": "\\frac{5}{3}"
+  },
+  {
+    "i": 338,
+    "arm": "paraphrase",
+    "question": "Write the decimal integer $999$ in base six.",
+    "gold": "4343_6"
+  },
+  {
+    "i": 338,
+    "arm": "rename",
+    "question": "What is the base 6 equivalent of $999_{10}$?",
+    "gold": "4343_6"
+  },
+  {
+    "i": 338,
+    "arm": "numeric",
+    "question": "What is the base six equivalent of $998_{10}$?",
+    "gold": "4342_6"
+  },
+  {
+    "i": 389,
+    "arm": "paraphrase",
+    "question": "Determine $\\sin T$ in the pictured triangle $RST$ given $\\sin R=\\frac{2}{5}$.\n\n[asy]\npair R,S,T;\nT = (0,0);\nS = (2,0);\nR = (2,sqrt(21));\ndraw(R--S--T--R);\ndraw(rightanglemark(R,S,T,10));\nlabel(\"$T$\",T,SW);\nlabel(\"$S$\",S,SE);\nlabel(\"$R$\",R,NE);\nlabel(\"$5$\",(R+T)/2,NW);\n[/asy]",
+    "gold": "\\frac{\\sqrt{21}}{5}"
+  },
+  {
+    "i": 389,
+    "arm": "rename",
+    "question": "In $\\triangle{UVW}$, shown, $\\sin{U}=\\frac{2}{5}$.  What is $\\sin{W}$?\n\n[asy]\npair R,S,T;\nT = (0,0);\nS = (2,0);\nR = (2,sqrt(21));\ndraw(R--S--T--R);\ndraw(rightanglemark(R,S,T,10));\nlabel(\"$W$\",T,SW);\nlabel(\"$V$\",S,SE);\nlabel(\"$U$\",R,NE);\nlabel(\"$5$\",(R+T)/2,NW);\n[/asy]",
+    "gold": "\\frac{\\sqrt{21}}{5}"
+  },
+  {
+    "i": 389,
+    "arm": "numeric",
+    "question": "In $\\triangle{RST}$, shown, $\\sin{R}=\\frac{3}{5}$.  What is $\\sin{T}$?\n\n[asy]\npair R,S,T;\nT = (0,0);\nS = (3,0);\nR = (3,4);\ndraw(R--S--T--R);\ndraw(rightanglemark(R,S,T,10));\nlabel(\"$T$\",T,SW);\nlabel(\"$S$\",S,SE);\nlabel(\"$R$\",R,NE);\nlabel(\"$5$\",(R+T)/2,NW);\n[/asy]",
+    "gold": "\\frac{4}{5}"
+  },
+  {
+    "i": 396,
+    "arm": "paraphrase",
+    "question": "In this Chinese tangram, the outer square $ABCD$ has area 16 square inches, the triangles are isosceles and piece \"e\" is square. How many square inches does the shaded piece cover?\n\n[asy]\nfill((2,0)--(4,2)--(4,0)--cycle,gray(.7));\ndraw((0,0)--(0,4)--(4,4)--(4,0)--cycle,linewidth(1));\ndraw((0,0)--(4,4),linewidth(1));\ndraw((1,1)--(2,0)--(4,2),linewidth(1));\ndraw((0,4)--(3,1)--(3,3),linewidth(1));\nlabel(\"$A$\",(0,4),W);\nlabel(\"$B$\",(4,4),E);\nlabel(\"$C$\",(4,0),E);\nlabel(\"$D$\",(0,0),W);\nlabel(\"e\",(2,1));\n\n[/asy]",
+    "gold": "2"
+  },
+  {
+    "i": 396,
+    "arm": "rename",
+    "question": "Quadrilateral $KLMN$ is a square with area 16 square inches. The figure represents the pieces of a Chinese tangram in which all the triangles are isosceles and piece \"e'' is a square. What is the area of the gray piece, in square inches?\n\n[asy]\nfill((2,0)--(4,2)--(4,0)--cycle,gray(.7));\ndraw((0,0)--(0,4)--(4,4)--(4,0)--cycle,linewidth(1));\ndraw((0,0)--(4,4),linewidth(1));\ndraw((1,1)--(2,0)--(4,2),linewidth(1));\ndraw((0,4)--(3,1)--(3,3),linewidth(1));\nlabel(\"$K$\",(0,4),W);\nlabel(\"$L$\",(4,4),E);\nlabel(\"$M$\",(4,0),E);\nlabel(\"$N$\",(0,0),W);\nlabel(\"e\",(2,1));\n\n[/asy]",
+    "gold": "2"
+  },
+  {
+    "i": 396,
+    "arm": "numeric",
+    "question": "Quadrilateral $ABCD$ is a square with area 24 square inches. The figure represents the pieces of a Chinese tangram in which all the triangles are isosceles and piece \"e'' is a square. What is the area of the gray piece, in square inches?\n\n[asy]\nfill((2,0)--(4,2)--(4,0)--cycle,gray(.7));\ndraw((0,0)--(0,4)--(4,4)--(4,0)--cycle,linewidth(1));\ndraw((0,0)--(4,4),linewidth(1));\ndraw((1,1)--(2,0)--(4,2),linewidth(1));\ndraw((0,4)--(3,1)--(3,3),linewidth(1));\nlabel(\"$A$\",(0,4),W);\nlabel(\"$B$\",(4,4),E);\nlabel(\"$C$\",(4,0),E);\nlabel(\"$D$\",(0,0),W);\nlabel(\"e\",(2,1));\n\n[/asy]",
+    "gold": "3"
+  }
+]

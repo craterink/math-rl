@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
 import asyncio
+from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
 from typing import cast
@@ -20,6 +22,8 @@ from tinker_workflows.experiments.experiment import ReproducibleExperiment
 from tinker_workflows.training.backend import SamplingParams, TinkerManagedBackend
 from tinker_workflows.training.evaluation import PolicyEvaluator
 
+from tinker_workflows.experiments.rollouts import RolloutCache
+
 from .configs import DifficultyConfig
 from .schema import DifficultyResult, OUTPUT
 
@@ -27,6 +31,9 @@ from .schema import DifficultyResult, OUTPUT
 class InklingDifficulty(ReproducibleExperiment[DifficultyConfig, DifficultyResult]):
     name = "inkling_difficulty"
     result_type = DifficultyResult
+
+    def __init__(self, *, replay: bool = False):
+        self.replay = replay
 
     async def execute(
         self, config: DifficultyConfig, seed: int,
@@ -44,10 +51,15 @@ class InklingDifficulty(ReproducibleExperiment[DifficultyConfig, DifficultyResul
             lambda tokens: config.instant_prefix + tokenizer.decode(tokens, skip_special_tokens=False),
             chat_template_kwargs={"reasoning_effort": config.reasoning_effort},
         )
-        async with TinkerManagedBackend.sampling(base_model=config.model.model_id, concurrency=config.concurrency).open() as sampler:
+        cache = RolloutCache(Path("experiment_outputs/rollouts.sqlite3"), config.model.model_id)
+        session = nullcontext(None) if self.replay else TinkerManagedBackend.sampling(
+            base_model=config.model.model_id, concurrency=config.concurrency,
+        ).open()
+        async with session as sampler:
             async def evaluate(group: str, problem: Problem) -> DifficultyResult:
                 # Sample one full reasoning response.
-                reasoning_rollout = await sampler.sample_one(
+                reasoning_rollout = await cache.sample(
+                    sampler,
                     reasoning.prompt(problem),
                     SamplingParams(config.reasoning_budget, config.temperature, reasoning.stop_tokens, seed),
                 )
@@ -55,7 +67,8 @@ class InklingDifficulty(ReproducibleExperiment[DifficultyConfig, DifficultyResul
                 # Sample a separate instant answer, starting inside the answer box.
                 instant_prompt = instant.prompt(problem, assistant_prefix=config.instant_prefix)
                 instant_stops = (*instant.stop_tokens, instant.tokenizer.convert_tokens_to_ids("<|end_message|>"))
-                instant_rollout = await sampler.sample_one(
+                instant_rollout = await cache.sample(
+                    sampler,
                     instant_prompt, SamplingParams(config.instant_budget, config.temperature, instant_stops, seed),
                 )
 
@@ -91,8 +104,11 @@ class InklingDifficulty(ReproducibleExperiment[DifficultyConfig, DifficultyResul
 
 
 async def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--replay", action="store_true", help="Regrade cached draws without Tinker access")
+    args = parser.parse_args()
     config = DifficultyConfig()
-    await InklingDifficulty().run(
+    await InklingDifficulty(replay=args.replay).run(
         config, OUTPUT,
         seed=config.seed, configuration=asdict(config),
     )

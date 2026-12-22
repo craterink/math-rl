@@ -1,7 +1,9 @@
 """Calibration settings and records for length-matched arithmetic comparisons."""
 
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from statistics import median
 
 from tinker_workflows.data.selection import BenchmarkSelection
 from tinker_workflows.experiments.results import ExperimentResult
@@ -56,3 +58,43 @@ class CalibrationResult(ExperimentResult):
     hmmt_target: float
     pilot_lengths: dict[int, float]
     samples: list[LengthSample]
+
+
+def select_panel(samples: list[LengthSample], group: str, size: int) -> tuple[list[int], float]:
+    """Choose length quantiles among problems with two correct, uncapped draws."""
+    lengths: dict[int, list[int]] = defaultdict(list)
+    for sample in samples:
+        if sample.group == group and sample.correct and not sample.capped:
+            lengths[sample.eval_index].append(sample.completion_tokens)
+    eligible = sorted((median(values), index) for index, values in lengths.items() if len(values) >= 2)
+    if len(eligible) < size:
+        raise ValueError(f"Need {size} eligible {group} problems, found {len(eligible)}.")
+    selected = [eligible[int((position + 0.5) * len(eligible) / size)] for position in range(size)]
+    return [index for _, index in selected], float(median(length for length, _ in selected))
+
+
+def interpolate_operations(target: float, pilot_lengths: dict[int, float]) -> int:
+    """Interpolate the operation count between observed pilot medians."""
+    points = sorted((length, operations) for operations, length in pilot_lengths.items())
+    for (low, left), (high, right) in zip(points, points[1:]):
+        if low <= target <= high and high > low:
+            return round(left + (right - left) * (target - low) / (high - low))
+    raise ValueError(f"Target length {target} is outside the pilot range; extend operation_counts.")
+
+
+def calibrate(config: CalibrationConfig, samples: list[LengthSample]) -> CalibrationResult:
+    l5_ids, l5_target = select_panel(samples, "L5", config.panel_size)
+    hmmt_ids, hmmt_target = select_panel(samples, "HMMT", config.panel_size)
+    pilot_lengths = {
+        operations: float(median(
+            sample.completion_tokens for sample in samples
+            if sample.operations == operations and sample.correct and not sample.capped
+        ))
+        for operations in config.operation_counts
+    }
+    return CalibrationResult(
+        l1_ids=list(config.l1_ids), l5_ids=l5_ids, hmmt_ids=hmmt_ids,
+        short_operations=interpolate_operations(l5_target, pilot_lengths),
+        long_operations=interpolate_operations(hmmt_target, pilot_lengths),
+        l5_target=l5_target, hmmt_target=hmmt_target, pilot_lengths=pilot_lengths, samples=samples,
+    )

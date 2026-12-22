@@ -5,9 +5,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 import torch
+from transformers import LogitsProcessor
 from torch.nn import functional as F
+from transformers import (
+    GenerationConfig, TemperatureLogitsWarper, TopKLogitsWarper, TopPLogitsWarper,
+)
 
-from ..backend import Rollout
+from ..backend import Rollout, SamplingParams
 
 
 def _left_pad(prompts: Sequence[list[int]], pad: int, device: torch.device) -> tuple[torch.Tensor, torch.Tensor]:
@@ -51,3 +55,33 @@ class _SampleScores:
         # The last draw has no subsequent processor call.
         self._record(last_tokens)
         return torch.stack(self.values, dim=1).tolist()
+
+
+def _generation_config(model: GenerationConfig, params: SamplingParams) -> GenerationConfig:
+    eos = model.eos_token_id
+    stops = params.stop_tokens or ((eos,) if isinstance(eos, int) else tuple(eos or ()))
+    pad = model.pad_token_id
+    if pad is None:
+        pad = next(iter(stops), 0)
+    return GenerationConfig(
+        max_new_tokens=params.max_tokens,
+        do_sample=params.temperature > 0,
+        # Disable the library's default top-k. We apply filters before recording scores.
+        top_k=0 if params.temperature > 0 else None,
+        eos_token_id=list(stops) or None,
+        pad_token_id=pad,
+        bos_token_id=model.bos_token_id,
+        return_dict_in_generate=True,
+    )
+
+
+def _processors(params: SamplingParams, scores: _SampleScores):
+    if params.temperature == 0:
+        return []
+    processors: list[LogitsProcessor] = [TemperatureLogitsWarper(float(params.temperature))]
+    if params.top_k > 0:
+        processors.append(TopKLogitsWarper(params.top_k))
+    if params.top_p < 1:
+        processors.append(TopPLogitsWarper(params.top_p))
+    # The recorded probabilities must reflect the distribution used to draw.
+    return [*processors, scores]

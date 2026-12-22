@@ -31,3 +31,27 @@ class SamplingTests(unittest.TestCase):
         scores(torch.tensor([[0, 1], [1, 0]]), second)
         result = scores.finish(torch.tensor([0, 1]))
         torch.testing.assert_close(torch.tensor(result).exp(), torch.tensor([[0.8, 0.3], [0.4, 0.9]]))
+
+    def test_generation_defaults_and_stop_override(self):
+        from transformers import GenerationConfig
+        from tinker_workflows.training.backend import SamplingParams
+        from tinker_workflows.training.modal.sampling import _generation_config
+
+        model = GenerationConfig(eos_token_id=[1, 2])
+        config = _generation_config(model, SamplingParams(8, 1))
+        self.assertEqual((config.eos_token_id, config.pad_token_id, config.top_k), ([1, 2], 1, 0))
+        greedy = _generation_config(model, SamplingParams(8, 0, (3,)))
+        self.assertFalse(greedy.do_sample)
+        self.assertEqual(greedy.eos_token_id, [3])
+
+    def test_filter_before_recording(self):
+        import torch
+        from tinker_workflows.training.backend import SamplingParams
+        from tinker_workflows.training.modal.sampling import _processors, _SampleScores
+
+        for params in (SamplingParams(2, 1, top_k=1), SamplingParams(2, 1, top_p=0.5)):
+            scores = _SampleScores()
+            logits = torch.tensor([[0.1, 0.9]]).log()
+            for process in _processors(params, scores):
+                logits = process(torch.tensor([[0]]), logits)
+            self.assertEqual(scores.finish(torch.tensor([1])), [[0.0]])

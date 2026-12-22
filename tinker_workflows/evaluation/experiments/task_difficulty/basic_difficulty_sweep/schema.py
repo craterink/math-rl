@@ -1,4 +1,4 @@
-"""Typed results of the paired Inkling reasoning-budget experiment."""
+"""Typed results of the paired reasoning-budget experiment."""
 
 from pathlib import Path
 
@@ -23,3 +23,7 @@ class DifficultyResult(ExperimentResult):
     capped: bool
     final_correct: bool
     instant_correct: bool
+
+
+def results_path(name: str) -> Path:
+    return OUTPUT if name == "inkling" else OUTPUT.parent / name / OUTPUT.name

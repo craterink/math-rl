@@ -9,23 +9,35 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import cast
 
-from transformers import AutoTokenizer
-from tml_renderers.renderers import Inkling2
-
 from tinker_workflows.data.problem import Problem
 from tinker_workflows.data.selection import load_benchmark_panel
-from tinker_workflows.evaluation.decoding import make_tml_response_decoder
 from tinker_workflows.evaluation.formatting import BOXED, InstantBoxedAnswerFormatter
+from tinker_workflows.evaluation.model_profiles import MODEL_PROFILES, ModelProfile
 from tinker_workflows.evaluation.observations import first_correct_token
 from tinker_workflows.evaluation.rendering import MessageRenderer
 from tinker_workflows.experiments.experiment import ReproducibleExperiment
 from tinker_workflows.training.backend import SamplingParams, TinkerManagedBackend
-from tinker_workflows.training.evaluation import PolicyEvaluator
 
 from tinker_workflows.experiments.rollouts import RolloutCache
 
 from .configs import DifficultyConfig
-from .schema import DifficultyResult, OUTPUT
+from .schema import DifficultyResult, OUTPUT, results_path
+
+
+def evaluators(profile: ModelProfile, prefix: str):
+    tokenizer = profile.tokenizer()
+    reasoning = profile.evaluator(
+        MessageRenderer(BOXED), tokenizer, profile.decoder(tokenizer),
+        chat_template_kwargs=profile.template_options(thinking=True),
+    )
+    instant = profile.evaluator(
+        MessageRenderer(InstantBoxedAnswerFormatter()), tokenizer,
+        lambda tokens: prefix + tokenizer.decode(tokens, skip_special_tokens=False),
+        chat_template_kwargs=profile.template_options(thinking=False),
+    )
+    stops = (*reasoning.stop_tokens, *(tokenizer.convert_tokens_to_ids(s) for s in profile.extra_stops))
+    instant_stops = (*stops, *(tokenizer.convert_tokens_to_ids(s) for s in profile.instant_stops))
+    return reasoning, instant, stops, instant_stops
 
 
 class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyResult]):
@@ -39,21 +51,15 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
         self, config: DifficultyConfig, seed: int,
     ) -> list[DifficultyResult]:
         panel = list(load_benchmark_panel(config.panel, seed=seed))
-        tokenizer = AutoTokenizer.from_pretrained(config.model.tokenizer_id, revision=config.model.tokenizer_revision)
-        _, parser = Inkling2().render_for_completion([])
-        decode = make_tml_response_decoder(parser)
-        reasoning = PolicyEvaluator(
-            MessageRenderer(BOXED), tokenizer, decode,
-            chat_template_kwargs={"reasoning_effort": config.reasoning_effort},
-        )
-        instant = PolicyEvaluator(
-            MessageRenderer(InstantBoxedAnswerFormatter()), tokenizer,
-            lambda tokens: config.instant_prefix + tokenizer.decode(tokens, skip_special_tokens=False),
-            chat_template_kwargs={"reasoning_effort": config.reasoning_effort},
-        )
-        cache = RolloutCache(OUTPUT.parent / "rollouts", config.model.model_id)
+        profile = MODEL_PROFILES[config.model]
+        reasoning, instant, reasoning_stops, instant_stops = evaluators(profile, config.instant_prefix)
+
+        def params(budget: int, stops: tuple[int, ...]) -> SamplingParams:
+            return SamplingParams(budget, config.temperature, stops, seed, top_p=config.top_p, top_k=config.top_k)
+
+        cache = RolloutCache(OUTPUT.parent / "rollouts", profile.model.model_id)
         session = nullcontext(None) if self.replay else TinkerManagedBackend.sampling(
-            base_model=config.model.model_id, concurrency=config.concurrency,
+            base_model=profile.model.model_id, concurrency=config.concurrency,
         ).open()
         async with session as sampler:
             async def evaluate(group: str, problem: Problem) -> DifficultyResult:
@@ -61,15 +67,16 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
                 reasoning_rollout = await cache.sample(
                     sampler,
                     reasoning.prompt(problem),
-                    SamplingParams(config.reasoning_budget, config.temperature, reasoning.stop_tokens, seed),
+                    params(config.reasoning_budget, reasoning_stops),
                 )
 
                 # Sample a separate instant answer, starting inside the answer box.
                 instant_prompt = instant.prompt(problem, assistant_prefix=config.instant_prefix)
-                instant_stops = (*instant.stop_tokens, instant.tokenizer.convert_tokens_to_ids("<|end_message|>"))
+                if not instant.tokenizer.decode(instant_prompt).endswith(config.instant_prefix):
+                    raise ValueError("Template failed to prefill the instant answer")
                 instant_rollout = await cache.sample(
                     sampler,
-                    instant_prompt, SamplingParams(config.instant_budget, config.temperature, instant_stops, seed),
+                    instant_prompt, params(config.instant_budget, instant_stops),
                 )
 
                 # Grade both responses and measure the first correct reasoning token.
@@ -106,11 +113,13 @@ class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyRe
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--replay", action="store_true", help="Regrade cached draws without Tinker access")
+    parser.add_argument("--model", choices=MODEL_PROFILES, default="inkling")
     args = parser.parse_args()
-    config = DifficultyConfig()
+    config = DifficultyConfig(model=args.model)
+    profile = MODEL_PROFILES[config.model]
     await BasicDifficultySweep(replay=args.replay).run(
-        config, OUTPUT,
-        seed=config.seed, configuration=asdict(config),
+        config, results_path(config.model), seed=config.seed,
+        configuration={**asdict(config), "deployment": asdict(profile.model), "reasoning_effort": profile.effort},
     )
 
 

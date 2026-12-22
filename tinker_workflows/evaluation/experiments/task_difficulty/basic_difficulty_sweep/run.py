@@ -28,8 +28,8 @@ from .configs import DifficultyConfig
 from .schema import DifficultyResult, OUTPUT
 
 
-class InklingDifficulty(ReproducibleExperiment[DifficultyConfig, DifficultyResult]):
-    name = "inkling_difficulty"
+class BasicDifficultySweep(ReproducibleExperiment[DifficultyConfig, DifficultyResult]):
+    name = "basic_difficulty_sweep"
     result_type = DifficultyResult
 
     def __init__(self, *, replay: bool = False):
@@ -108,7 +108,7 @@ async def main() -> None:
     parser.add_argument("--replay", action="store_true", help="Regrade cached draws without Tinker access")
     args = parser.parse_args()
     config = DifficultyConfig()
-    await InklingDifficulty(replay=args.replay).run(
+    await BasicDifficultySweep(replay=args.replay).run(
         config, OUTPUT,
         seed=config.seed, configuration=asdict(config),
     )

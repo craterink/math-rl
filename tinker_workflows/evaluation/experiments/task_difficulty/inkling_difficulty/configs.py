@@ -20,9 +20,3 @@ class InklingExperimentConfig:
         BenchmarkSelection("aime2026", "AIME", index_offset=6000),
         BenchmarkSelection("hmmt_feb2026", "HMMT", index_offset=7000),
     )
-
-
-
-@dataclass(frozen=True)
-class DifficultyConfig(InklingExperimentConfig):
-    reasoning_budget: int = 8_192

@@ -2,11 +2,8 @@
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
 from math import log2
 from pathlib import Path
-from statistics import mean, median
-from collections.abc import Sequence
 
 import matplotlib.pyplot as plt
 from matplotlib.ticker import PercentFormatter
@@ -16,29 +13,8 @@ from tinker_workflows.experiments.plotting_utils import PLOT_STYLE, PURPLE, TERR
 from tinker_workflows.experiments.results import load_results
 
 from ..compute_matching.schema import ComputeResult
+from ..compute_matching.summary import summarize
 from .schema import results_path
-
-
-def summarize(rows: Sequence[ComputeResult]) -> dict[str, tuple[list[int], list[float], float, float]]:
-    groups: dict[str, list[ComputeResult]] = defaultdict(list)
-    for row in rows:
-        groups[row.group].append(row)
-    summary = {}
-    for group, records in groups.items():
-        budgets = [probe.budget for probe in records[0].probes]
-        if len({(row.eval_index, row.draw) for row in records}) != len(records):
-            raise ValueError(f"Duplicate draws for {group}")
-        if any([probe.budget for probe in row.probes] != budgets for row in records):
-            raise ValueError(f"Inconsistent probe budgets for {group}")
-        accuracy = [mean(row.probes[index].correct for row in records) for index in range(len(budgets))]
-        per_question: dict[int, list[ComputeResult]] = defaultdict(list)
-        for row in records:
-            if row.correct and not row.capped:
-                per_question[row.eval_index].append(row)
-        length = median(median(row.completion_tokens for row in draws) for draws in per_question.values())
-        surprisal = median(median(row.thinking_surprisal for row in draws) for draws in per_question.values())
-        summary[group] = (budgets, accuracy, length, surprisal)
-    return summary
 
 
 def plot(rows: list[ComputeResult], output_dir: Path) -> None:

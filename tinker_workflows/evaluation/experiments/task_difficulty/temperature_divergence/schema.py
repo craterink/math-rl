@@ -26,9 +26,11 @@ class TemperatureResult(ExperimentResult):
     script_drift_token: int | None
     repetition_token: int | None
     foreign_letter_ratios: list[float]
+    # Held-out T=1 reference trace; the other temperatures are used only for divergence/accuracy.
+    thinking_surprisal: float | None = None
 
-    def diverged_by(self, token_limit: int = 8192) -> bool:
+    def diverged_by(self, token_limit: int | None = None) -> bool:
         return any(
-            token is not None and token <= token_limit
+            token is not None and (token_limit is None or token <= token_limit)
             for token in (self.script_drift_token, self.repetition_token)
         )

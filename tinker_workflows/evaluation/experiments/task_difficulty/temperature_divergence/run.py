@@ -4,6 +4,7 @@ import argparse
 import asyncio
 from contextlib import nullcontext
 from dataclasses import asdict
+from pathlib import Path
 
 from tinker_workflows.data.problem import Problem
 from tinker_workflows.data.selection import load_benchmark_panel
@@ -64,6 +65,13 @@ class TemperatureSweep(ReproducibleExperiment[TemperatureConfig, TemperatureResu
                     )
                 ]
             return [evaluation.result() for evaluation in evaluations]
+
+
+    @classmethod
+    def generate_artifacts(cls, results: list[TemperatureResult], output_dir: Path) -> None:
+        from .plot import plot
+
+        plot(results, output_dir)
 
 
 async def main() -> None:

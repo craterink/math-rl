@@ -9,7 +9,7 @@ from matplotlib.ticker import PercentFormatter
 from tinker_workflows.experiments.plotting_utils import PLOT_STYLE, PURPLE, TERRACOTTA
 from tinker_workflows.experiments.results import load_results
 
-from .analysis import Outcome, compare_panels, outcome_matrix, paired_difference
+from .analysis import Outcome, compare_panels, outcome_matrix, paired_difference, reference_surprisal
 from .baselines import LengthResult, baselines_path
 from .schema import TemperatureResult, results_path
 
@@ -75,6 +75,9 @@ def main() -> None:
             rows, matched.pairs, (1.3, 1.4, 1.5, 1.6, 1.8), lambda row: row.correct, seed=354,
         )
         print(matched.comparison.title, "divergence difference:", divergence, "accuracy difference:", accuracy)
+        print("Reference bits/token", "all:", reference_surprisal(rows, matched.left),
+              reference_surprisal(rows, matched.right),
+              "matched:", *(reference_surprisal(rows, ids) for ids in matched.matched))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from statistics import median
 
 import numpy as np
 
@@ -63,3 +64,11 @@ def paired_difference(
     bootstrap = np.random.default_rng(seed).choice(differences, (bootstrap_draws, len(pairs))).mean(axis=1)
     low, high = np.percentile(bootstrap, [2.5, 97.5])
     return float(differences.mean()), float(low), float(high)
+
+
+def reference_surprisal(rows: Sequence[TemperatureResult], ids: Sequence[int]) -> float | None:
+    """Median mean thinking surprisal on the held-out T=1 traces."""
+    by_id = {row.eval_index: row.thinking_surprisal for row in rows if row.temperature == 1.0}
+    values = [by_id.get(index) for index in ids]
+    available = [value for value in values if value is not None]
+    return median(available) if len(available) == len(ids) and available else None

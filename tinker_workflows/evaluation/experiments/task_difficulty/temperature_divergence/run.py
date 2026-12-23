@@ -5,9 +5,12 @@ import asyncio
 from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
+from math import log
+from statistics import mean
 
 from tinker_workflows.data.problem import Problem
 from tinker_workflows.data.selection import load_benchmark_panel
+from tinker_workflows.evaluation.experiments.task_difficulty.reasoning import ReasoningInterruption
 from tinker_workflows.evaluation.observations import Rollout
 from tinker_workflows.experiments.experiment import ReproducibleExperiment
 from tinker_workflows.experiments.rollouts import RolloutCache
@@ -30,6 +33,9 @@ class TemperatureSweep(ReproducibleExperiment[TemperatureConfig, TemperatureResu
     async def execute(self, config: TemperatureConfig, seed: int) -> list[TemperatureResult]:
         panel = list(load_benchmark_panel(config.panel, seed=seed))
         evaluator = make_evaluator(config)
+        interruption = ReasoningInterruption.from_tokenizer(
+            evaluator.tokenizer, r"\boxed{", **evaluator.chat_template_kwargs,
+        )
         profile = MODEL_PROFILES[config.model]
         cache = RolloutCache(CACHE, profile.model_id)
 
@@ -49,11 +55,18 @@ class TemperatureSweep(ReproducibleExperiment[TemperatureConfig, TemperatureResu
                 signals = detect_divergence(
                     rollout.tokens, lambda tokens: evaluator.tokenizer.decode(tokens, skip_special_tokens=True),
                 )
+                # Measure thinking surprisal only on the independent T=1 reference draw.
+                surprisal = None
+                if temperature == 1.0:
+                    thinking = interruption.extract_thinking_tokens(rollout.tokens)
+                    start = len(interruption.thinking_header)
+                    logprobs = rollout.logprobs[start:start + len(thinking)]
+                    surprisal = -mean(logprobs) / log(2) if logprobs else None
                 return TemperatureResult(
                     eval_index=problem.eval_index, group=group, temperature=temperature,
                     completion_tokens=observation.completion_tokens, capped=rollout.stop_reason == "length",
                     has_answer=observation.answer is not None, correct=observation.correct,
-                    correct_at_4096=correct_at_4096, **asdict(signals),
+                    correct_at_4096=correct_at_4096, thinking_surprisal=surprisal, **asdict(signals),
                 )
 
             async with asyncio.TaskGroup() as tasks:

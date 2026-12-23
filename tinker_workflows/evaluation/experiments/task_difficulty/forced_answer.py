@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from tinker_workflows.data.problem import Problem
 from tinker_workflows.evaluation.observations import ResponseObservation
+from tinker_workflows.experiments.rollouts import CachedSampler
 from tinker_workflows.training.backend import FixedPolicySampler, SamplingParams
 from tinker_workflows.training.evaluation import PolicyEvaluator
 
@@ -29,7 +30,7 @@ class ForcedAnswerEvaluator:
     parameters: SamplingParams
 
     async def evaluate(
-        self, sampler: FixedPolicySampler, problem: Problem, prompt: list[int],
+        self, sampler: FixedPolicySampler | CachedSampler, problem: Problem, prompt: list[int],
         thinking: Sequence[int], budgets: Sequence[int], *, instant_prompt: list[int] | None = None,
     ) -> list[ForcedAnswerObservation]:
         """Probe a shared reasoning trace at each budget, including natural early stops."""

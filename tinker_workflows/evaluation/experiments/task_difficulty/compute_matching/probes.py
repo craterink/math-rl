@@ -2,26 +2,19 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import nullcontext
 from math import log
 from statistics import mean
 
-from tml_renderers import renderers
 
 from tinker_workflows.data.problem import FreeResponseProblem
-from tinker_workflows.evaluation.decoding import make_tml_response_decoder
 from tinker_workflows.evaluation.experiments.task_difficulty.forced_answer import ForcedAnswerEvaluator
 from tinker_workflows.evaluation.experiments.task_difficulty.reasoning import ReasoningInterruption
-from tinker_workflows.evaluation.formatting import BOXED, InstantBoxedAnswerFormatter
+from tinker_workflows.evaluation.formatting import InstantBoxedAnswerFormatter
 from tinker_workflows.evaluation.rendering import MessageRenderer
-from tinker_workflows.evaluation.tokenizers import load_tokenizer
-from tinker_workflows.model_registry import MODEL_PROFILES
-from tinker_workflows.experiments.rollouts import CachedSampler, RolloutCache
-from tinker_workflows.training.backend import SamplingParams, TinkerManagedBackend
+from tinker_workflows.training.backend import SamplingParams
 from tinker_workflows.training.evaluation import PolicyEvaluator
 
-from ..basic_difficulty_sweep.schema import CACHE
-from .sampling import sample_completion
+from .sampling import open_natural_sampler, sample_completion
 from .configs import ProbeConfig
 from .schema import ComputeResult, BudgetResult
 
@@ -30,26 +23,15 @@ async def evaluate_groups(
     config: ProbeConfig, groups: list[tuple[str, int, FreeResponseProblem]],
     seed: int, *, replay: bool = False,
 ) -> list[ComputeResult]:
-    profile = MODEL_PROFILES[config.model]
-    tokenizer = load_tokenizer(profile)
-    renderer = getattr(renderers, profile.renderer_name)()
-    _, parser = renderer.render_for_completion([])
-    options = profile.thinking_kwargs(thinking=True, effort=config.thinking_effort)
-    reasoning = PolicyEvaluator(MessageRenderer(BOXED), tokenizer, make_tml_response_decoder(parser),
-                                chat_template_kwargs=options)
-    interruption = ReasoningInterruption.from_tokenizer(
-        tokenizer, config.answer_prefix, **options,
-    )
-    answer = PolicyEvaluator(MessageRenderer(InstantBoxedAnswerFormatter()), tokenizer,
-                             lambda tokens: config.answer_prefix + tokenizer.decode(tokens, skip_special_tokens=False))
-    stops = tuple(dict.fromkeys((*reasoning.stop_tokens, *renderer.stop())))
-    answer_stops = tuple(dict.fromkeys((interruption.answer_stop_token, *stops)))
-    cache = RolloutCache(CACHE, profile.model_id)
-    session = nullcontext(None) if replay else TinkerManagedBackend.sampling(
-        base_model=profile.model_id, concurrency=config.concurrency,
-    ).open()
-    async with session as backend:
-        sampler = CachedSampler(cache, backend)
+    async with open_natural_sampler(config, replay=replay) as (sampler, reasoning, stops):
+        tokenizer = reasoning.tokenizer
+        interruption = ReasoningInterruption.from_tokenizer(
+            tokenizer, config.answer_prefix, **reasoning.chat_template_kwargs,
+        )
+        answer = PolicyEvaluator(MessageRenderer(InstantBoxedAnswerFormatter()), tokenizer,
+                                 lambda tokens: config.answer_prefix + tokenizer.decode(tokens, skip_special_tokens=False))
+        answer_stops = tuple(dict.fromkeys((interruption.answer_stop_token, *stops)))
+
         async def evaluate(group: str, extension_size: int, problem: FreeResponseProblem, draw: int) -> ComputeResult:
             # Match the historical per-question and per-draw seed schedule.
             draw_seed = seed + problem.eval_index + 10000 * draw

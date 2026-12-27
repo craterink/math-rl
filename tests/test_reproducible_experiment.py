@@ -1,9 +1,11 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from tinker_workflows.experiments.experiment import ReproducibleExperiment
+from tinker_workflows.experiments.experiment import Prequels, ReproducibleExperiment
 from tinker_workflows.experiments.results import ExperimentResult
+from tinker_workflows.experiments.stages import ExperimentStage
 
 
 class ExampleResult(ExperimentResult):
@@ -33,3 +35,32 @@ class ArtifactTest(unittest.IsolatedAsyncioTestCase):
             ExampleExperiment.generate_artifacts_from_file(path, second)
             self.assertEqual((first / "total.txt").read_text(), "6")
             self.assertEqual((second / "total.txt").read_text(), "6")
+
+    async def test_prequel_loads_before_execute_and_records_source(self):
+        sampling = ExperimentStage("sampling", ExampleResult, ExampleExperiment().execute)
+
+        class Total(ReproducibleExperiment[Path, ExampleResult, list[ExampleResult]]):
+            name = "total"
+            result_type = ExampleResult
+
+            def load_prequels(self, inputs: Path, prequels: Prequels) -> list[ExampleResult]:
+                return prequels.load(sampling, inputs)
+
+            async def execute(self, inputs: list[ExampleResult], seed: int) -> list[ExampleResult]:
+                return [ExampleResult(value=sum(row.value for row in inputs))]
+
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "samples.jsonl"
+            output = Path(directory) / "total.jsonl"
+            with self.assertRaises(FileNotFoundError):
+                await Total().run(source, output, seed=7, configuration={})
+            source.write_text('{"value": "invalid"}')
+            with self.assertRaises(ValueError):
+                await Total().run(source, output, seed=7, configuration={})
+            self.assertFalse(output.exists())
+
+            await sampling.run([1, 2], source, seed=7, configuration={})
+            results = await Total().run(source, output, seed=7, configuration={})
+            self.assertEqual(results, [ExampleResult(value=6)])
+            manifest = json.loads(output.with_suffix(".jsonl.manifest.json").read_text())
+            self.assertEqual(manifest["configuration"]["prequels"], [{"stage": "sampling", "path": str(source)}])

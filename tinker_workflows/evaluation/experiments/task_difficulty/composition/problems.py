@@ -10,6 +10,8 @@ from tinker_workflows.data.problem import FreeResponseProblem
 def composition_sources(dataset: str) -> dict[int, FreeResponseProblem]:
     rows = load_benchmark(dataset, level=1 if dataset == "math500" else None)
     sources = {}
+    # Keep only integer answers, stripping GSM8K thousands separators.
+    # Store them as text until compose() converts them to integers for the sum.
     for row in rows:
         if not isinstance(row, FreeResponseProblem):
             continue

@@ -12,12 +12,13 @@ from matplotlib.ticker import PercentFormatter
 from tinker_workflows.experiments.plotting_utils import PLOT_STYLE, PURPLE, TERRACOTTA, TEXT
 from tinker_workflows.experiments.results import load_results
 
-from .schema import ArithmeticResult, results_path
+from ..compute_matching.schema import InterruptionProbeResult
+from .schema import results_path
 
 
-def plot(rows: list[ArithmeticResult], output_dir: Path) -> None:
+def plot(rows: list[InterruptionProbeResult], output_dir: Path) -> None:
     # Average all draws at each budget, including incorrect and capped completions.
-    groups: dict[str, list[ArithmeticResult]] = defaultdict(list)
+    groups: dict[str, list[InterruptionProbeResult]] = defaultdict(list)
     for row in rows:
         groups[row.group].append(row)
     budgets = [probe.budget for probe in rows[0].probes]
@@ -30,7 +31,7 @@ def plot(rows: list[ArithmeticResult], output_dir: Path) -> None:
         accuracy[group] = [mean(row.probes[i].correct for row in records) for i in range(len(budgets))]
 
     # Show the same unmodified L1 baseline in both comparisons.
-    operations = {row.group: row.operations for row in rows}
+    operations = {row.group: row.extension_size for row in rows}
     labels = {
         group: f"L1 + {operations[group]}" if group in ("Short", "Long") else group
         for group in groups
@@ -63,4 +64,4 @@ if __name__ == "__main__":
     parser.add_argument("--model", default="inkling")
     args = parser.parse_args()
     source = results_path(args.model)
-    plot(load_results(source, ArithmeticResult), source.parent)
+    plot(load_results(source, InterruptionProbeResult), source.parent)

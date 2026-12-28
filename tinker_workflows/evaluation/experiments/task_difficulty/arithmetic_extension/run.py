@@ -21,14 +21,15 @@ from tinker_workflows.training.evaluation import PolicyEvaluator
 
 from ..compute_matching.configs import InterruptionProbeConfig
 from ..compute_matching.natural_sampler import open_natural_sampler
+from ..compute_matching.schema import BudgetResult, InterruptionProbeResult
 from .calibration import CALIBRATION_STAGE
 from .configs import ArithmeticInputs, build_arithmetic_probe_groups
-from .schema import ArithmeticResult, BudgetResult, calibration_path, results_path
+from .schema import calibration_path, results_path
 
 
-class ArithmeticExtension(ReproducibleExperiment[InterruptionProbeConfig, ArithmeticResult, ArithmeticInputs]):
+class ArithmeticExtension(ReproducibleExperiment[InterruptionProbeConfig, InterruptionProbeResult, ArithmeticInputs]):
     name = "arithmetic_extension"
-    result_type = ArithmeticResult
+    result_type = InterruptionProbeResult
 
     def __init__(self, *, replay: bool = False):
         self.replay = replay
@@ -38,12 +39,12 @@ class ArithmeticExtension(ReproducibleExperiment[InterruptionProbeConfig, Arithm
         return ArithmeticInputs(config, calibration)
 
     @classmethod
-    def generate_artifacts(cls, results: list[ArithmeticResult], output_dir: Path) -> None:
+    def generate_artifacts(cls, results: list[InterruptionProbeResult], output_dir: Path) -> None:
         from .plot import plot
 
         plot(results, output_dir)
 
-    async def execute(self, inputs: ArithmeticInputs, seed: int) -> list[ArithmeticResult]:
+    async def execute(self, inputs: ArithmeticInputs, seed: int) -> list[InterruptionProbeResult]:
         config = inputs.config
         groups = build_arithmetic_probe_groups(inputs.calibration)
         # Assign seeds before launching tasks and pair identical problem IDs across groups.
@@ -66,7 +67,7 @@ class ArithmeticExtension(ReproducibleExperiment[InterruptionProbeConfig, Arithm
             )
             answer_stops = tuple(dict.fromkeys((interruption.answer_stop_token, *stops)))
 
-            async def evaluate(group: str, operations: int, problem: FreeResponseProblem, draw: int) -> ArithmeticResult:
+            async def evaluate(group: str, operations: int, problem: FreeResponseProblem, draw: int) -> InterruptionProbeResult:
                 draw_seed = draw_seeds[problem.eval_index, draw]
                 prompt = reasoning.prompt(problem)
                 rollout = await sampler.sample_one(
@@ -84,8 +85,8 @@ class ArithmeticExtension(ReproducibleExperiment[InterruptionProbeConfig, Arithm
                     draw_seed,
                 ))
                 probes = await forced.evaluate(sampler, problem, prompt, thinking, config.budgets)
-                return ArithmeticResult(
-                    group=group, operations=operations, draw=draw, eval_index=problem.eval_index,
+                return InterruptionProbeResult(
+                    group=group, extension_size=operations, draw=draw, eval_index=problem.eval_index,
                     completion_tokens=len(tokens), thinking_tokens=len(thinking), thinking_surprisal=surprisal,
                     capped=rollout.stop_reason == "length", correct=reasoning.correct(problem, rollout),
                     probes=[BudgetResult(budget=p.budget, thinking_tokens=p.thinking_tokens, correct=p.correct) for p in probes],

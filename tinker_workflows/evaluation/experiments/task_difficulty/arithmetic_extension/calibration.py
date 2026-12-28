@@ -19,6 +19,7 @@ from ..compute_matching.calibration import interpolate_size, pilot_medians, sele
 from ..compute_matching.schema import LengthSample
 from ..compute_matching.sampling import LengthJob, sample_lengths
 from ..compute_matching.configs import SamplingConfig
+from ..compute_matching.extensions import ArithmeticExtension, L1_ANCHORS
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -26,9 +27,9 @@ class CalibrationConfig(SamplingConfig):
     seed: int = 94
     panel: tuple[BenchmarkSelection, ...] = DEFAULT_PANEL
     # The original pilot used this fixed panel of integer-answer L1 questions.
-    l1_ids: tuple[int, ...] = (404, 79, 172, 187, 374, 262, 449, 457, 387, 474, 148, 447)
+    l1_ids: tuple[int, ...] = L1_ANCHORS
     panel_size: int = 12
-    operation_counts: tuple[int, ...] = (6, 20, 48, 120, 180, 240)
+    operation_counts: tuple[int, ...] = ArithmeticExtension.pilot_sizes
 
 
 @dataclass(frozen=True)

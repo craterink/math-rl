@@ -16,6 +16,7 @@ from tinker_workflows.experiments.plotting_utils import (
 from tinker_workflows.experiments.results import load_results
 
 from tinker_workflows.model_registry import MODEL_PROFILES
+from ..inkling_difficulty.interrupt_answer.schema import InterruptAnswerResult
 from .schema import DifficultyResult, OUTPUT_DIR, results_path
 
 MATH_LEVELS = [f"L{level}" for level in range(1, 6)]
@@ -33,7 +34,16 @@ def grouped(rows: list[DifficultyResult]) -> list[list[DifficultyResult]]:
     return groups
 
 
-def plot(rows: list[DifficultyResult], output_dir: Path) -> None:
+def accuracy_at_128(rows: list[DifficultyResult], probes: list[InterruptAnswerResult]) -> list[float]:
+    # The cutoff is a reasoning budget, independent of the visible answer allowance.
+    selected = [probe for probe in probes if probe.budget == 128]
+    by_question = {(p.group, p.eval_index): p.correct for p in selected}
+    if len(selected) != len(rows) or by_question.keys() != {(r.group, r.eval_index) for r in rows}:
+        raise ValueError("Expected one 128-token prediction for each question in the sweep")
+    return [mean(by_question[r.group, r.eval_index] for r in group) for group in grouped(rows)]
+
+
+def plot(rows: list[DifficultyResult], output_dir: Path, *, interrupted: list[float] | None = None) -> None:
     groups = grouped(rows)
     # Reuse the same jittered question positions across the scatter panels.
     group_positions = range(len(GROUPS))
@@ -53,8 +63,8 @@ def plot(rows: list[DifficultyResult], output_dir: Path) -> None:
 
         # Plot each reasoning measurement with its group median.
         metrics: list[tuple[str, str, str, bool, Callable[[DifficultyResult], float | None]]] = [
-            ("first_correct_token.png", "Time to first correct answer", "Generated tokens", False, lambda row: row.first_correct_token),
-            ("mean_surprisal.png", "Mean surprisal", "Bits per token", True, lambda row: -row.total_logprob / (row.completion_tokens * math.log(2))),
+            ("first_correct_token.png", "Reasoning length · tokens to first correct answer", "Generated tokens", False, lambda row: row.first_correct_token),
+            ("mean_surprisal.png", "Mean per-token surprisal", "Bits per completion token", True, lambda row: -row.total_logprob / (row.completion_tokens * math.log(2))),
         ]
         styles = [
             (PURPLE, "o", "Correct final answer"),
@@ -91,20 +101,24 @@ def plot(rows: list[DifficultyResult], output_dir: Path) -> None:
 
         # Compare reasoning and instant-answer accuracy.
         fig, ax = figures[-1]
-        ax.set_title("Final answer accuracy")
+        ax.set_title("Inkling 2 Mini · Final answer accuracy" if interrupted is not None else "Final answer accuracy")
         ax.set_ylabel("Share of questions correct")
         conditions = [
-            (lambda row: row.final_correct, PURPLE, "Reasoning", "o"),
-            (lambda row: row.instant_correct, TERRACOTTA, "Instant", "D"),
+            ([mean(r.final_correct for r in group) for group in groups], PURPLE, "Reasoning", "o"),
+            ([mean(r.instant_correct for r in group) for group in groups], TERRACOTTA, "Instant", "D"),
         ]
-        for metric, color, label, marker in conditions:
-            accuracy = [mean(metric(row) for row in group) for group in groups]
+        if interrupted is not None:
+            conditions.insert(1, (interrupted, "#008171", "128-token interruption", "s"))
+        for accuracy, color, label, marker in conditions:
             ax.plot(group_positions[:math_count], accuracy[:math_count], marker=marker, color=color, label=label)
             ax.scatter(group_positions[math_count:], accuracy[math_count:], marker=marker, color=color)
         ax.yaxis.set_major_formatter(PercentFormatter(1))
-        ax.legend(ncol=len(conditions), loc="best")
+        if interrupted is None:
+            ax.legend(ncol=len(conditions), loc="best")
+        else:
+            fig.legend(ncol=3, loc="outside lower center")
         # Export the accuracy figure.
-        fig.savefig(output_dir / "answer_accuracy.png")
+        fig.savefig(output_dir / ("answer_accuracy_128.png" if interrupted is not None else "answer_accuracy.png"))
         plt.close(fig)
 
 
@@ -112,9 +126,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", choices=MODEL_PROFILES, default="inkling")
     parser.add_argument("--results-dir", type=Path, default=OUTPUT_DIR)
+    parser.add_argument("--interrupt-results", type=Path, help="Add the Inkling 128-token interruption condition")
     args = parser.parse_args()
     model = args.model
     source = results_path(model, args.results_dir)
     target = source.parent / "figures"
     target.mkdir(parents=True, exist_ok=True)
-    plot(load_results(source, DifficultyResult), target)
+    rows = load_results(source, DifficultyResult)
+    interrupted = None
+    if args.interrupt_results:
+        if model != "inkling":
+            parser.error("The interruption sweep uses Inkling 2 Mini")
+        interrupted = accuracy_at_128(rows, load_results(args.interrupt_results, InterruptAnswerResult))
+    plot(rows, target, interrupted=interrupted)

@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 from dataclasses import asdict, dataclass, replace
+from pathlib import Path
 
 from tinker_workflows.data.benchmarks import load_benchmark
 from tinker_workflows.data.problem import FreeResponseProblem
@@ -63,6 +64,12 @@ class LengthMatchedExperiment(ReproducibleExperiment[StudyConfig, InterruptionPr
         if calibration.reference.group != config.target:
             raise ValueError("Calibration target does not match the study")
         return StudyInputs(config, calibration)
+
+    @classmethod
+    def generate_artifacts(cls, results: list[InterruptionProbeResult], output_dir: Path) -> None:
+        from .plot import plot
+
+        plot(results, output_dir)
 
     async def execute(self, inputs: StudyInputs, seed: int) -> list[InterruptionProbeResult]:
         if seed != inputs.calibration.seed:

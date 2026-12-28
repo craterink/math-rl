@@ -1,9 +1,7 @@
 from unittest import TestCase
 
-from tinker_workflows.evaluation.experiments.task_difficulty.arithmetic_extension.calibration import (
-    interpolate_operations,
-    select_panel,
-)
+from tinker_workflows.evaluation.experiments.task_difficulty.arithmetic_extension.calibration import interpolate_operations
+from tinker_workflows.evaluation.experiments.task_difficulty.compute_matching.calibration import select_panel
 from tinker_workflows.evaluation.experiments.task_difficulty.compute_matching.schema import LengthSample
 
 

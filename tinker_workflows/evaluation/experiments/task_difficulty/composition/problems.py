@@ -44,13 +44,12 @@ def compose(sources: list[FreeResponseProblem]) -> FreeResponseProblem:
 
 
 def math_panel(sources: dict[int, FreeResponseProblem], anchors: list[int], *, width: int, seed: int) -> list[list[int]]:
-    """Keep the arithmetic L1 anchors; balance reuse of the remaining integer-answer questions."""
+    """Start with the same L1 question as the arithmetic study, then sample distinct extras."""
     extras = sorted(set(sources) - set(anchors))
-    if width > len(extras) + 1 or not set(anchors) <= set(sources):
-        raise ValueError("Insufficient eligible L1 components")
-    Random(seed).shuffle(extras)
-    return [[anchor, *(extras[(j * 5 + k) % len(extras)] for k in range(width - 1))]
-            for j, anchor in enumerate(anchors)]
+    if not set(anchors) <= sources.keys():
+        raise ValueError("Missing L1 anchor")
+    rng = Random(seed)
+    return [[anchor, *rng.sample(extras, width - 1)] for anchor in anchors]
 
 
 def gsm8k_panels(sources: dict[int, FreeResponseProblem], *, width: int, pilot_count: int,

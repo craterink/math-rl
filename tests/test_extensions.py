@@ -2,7 +2,7 @@ from unittest import TestCase
 
 from tinker_workflows.data.problem import FreeResponseProblem
 from tinker_workflows.evaluation.experiments.task_difficulty.compute_matching.extensions import (
-    ArithmeticExtension, L1_ANCHORS, MathComposition,
+    ArithmeticExtension, GSM8KComposition, L1_ANCHORS, MathComposition,
 )
 
 
@@ -26,3 +26,10 @@ class ExtensionTests(TestCase):
             extension.extend([2, 2], 2)
         with self.assertRaises(ValueError):
             extension.extend([2, 7], 3)
+
+    def test_gsm_panel_is_seeded_and_has_distinct_components(self):
+        extension = GSM8KComposition(self.sources)
+        rows = extension.build_panel(94)
+        self.assertEqual(rows, extension.build_panel(94))
+        self.assertEqual(len({row[0] for row in rows}), 12)
+        self.assertTrue(all(len(set(row)) == len(row) == 12 for row in rows))

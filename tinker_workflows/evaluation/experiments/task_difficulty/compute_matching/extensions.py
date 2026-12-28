@@ -1,4 +1,6 @@
 """Problem extensions select ordered rows of question IDs and define what K means."""
+from abc import ABC, abstractmethod
+from dataclasses import replace
 import re
 from random import Random
 from typing import Protocol
@@ -44,19 +46,20 @@ def math_sources() -> dict[int, FreeResponseProblem]:
             if isinstance(p, FreeResponseProblem) and re.fullmatch(r"[+-]?\d+", p.gold_answer.strip())}
 
 
-class MathComposition:
-    """L1 × K sums the first K questions of an ordered row."""
-    baseline = "L1"
+class Composition(ABC):
+    """Composition sums the first K questions of an ordered row."""
     original_size = 1
     pilot_sizes = tuple(range(1, 13))
 
     def __init__(self, sources: dict[int, FreeResponseProblem]):
         self.sources = sources
 
-    def build_panel(self, seed: int) -> list[PanelRow]:
-        return self._rows(L1_ANCHORS, seed)
+    @abstractmethod
+    def anchors(self, seed: int) -> tuple[int, ...]:
+        raise NotImplementedError
 
-    def _rows(self, anchors: tuple[int, ...], seed: int) -> list[PanelRow]:
+    def build_panel(self, seed: int) -> list[PanelRow]:
+        anchors = self.anchors(seed)
         extras = sorted(set(self.sources) - set(anchors))
         rng = Random(seed)
         return [[anchor, *rng.sample(extras, max(self.pilot_sizes) - 1)] for anchor in anchors]
@@ -82,3 +85,38 @@ def compose(sources: list[FreeResponseProblem]) -> FreeResponseProblem:
         eval_index=sources[0].eval_index, question=f"{introduction}\n\n{questions}\n\nWhat is the sum? Box only that final sum.",
         gold_answer=str(gold), extra_fields={"component_ids": [row.eval_index for row in sources]},
     )
+
+
+class MathComposition(Composition):
+    baseline = "L1"
+
+    def anchors(self, seed: int) -> tuple[int, ...]:
+        return L1_ANCHORS
+
+
+class GSM8KComposition(Composition):
+    baseline = "GSM8K"
+
+    def anchors(self, seed: int) -> tuple[int, ...]:
+        return tuple(Random(seed).sample(sorted(self.sources), 12))
+
+
+def gsm8k_sources() -> dict[int, FreeResponseProblem]:
+    sources = {}
+    # Strip thousands separators but keep integer answers as text until compose sums them.
+    for row in load_benchmark("gsm8k"):
+        if not isinstance(row, FreeResponseProblem) or row.eval_index == 1042:  # Incorrect reference calculation.
+            continue
+        gold = row.gold_answer.strip().replace(",", "")
+        if re.fullmatch(r"[+-]?\d+", gold):
+            sources[row.eval_index] = replace(row, gold_answer=gold)
+    return sources
+
+
+def load_extensions() -> dict[str, ProblemExtension]:
+    math = math_sources()
+    return {
+        "add": ArithmeticExtension(math),
+        "math": MathComposition(math),
+        "gsm": GSM8KComposition(gsm8k_sources()),
+    }

@@ -12,7 +12,7 @@ from tinker_workflows.experiments.stages import ExperimentStage
 from tinker_workflows.model_registry import MODEL_PROFILES
 from tinker_workflows.training.backend import SamplingParams
 
-from ..compute_matching.calibration import pilot_medians, select_panel
+from ..compute_matching.calibration import interpolate_size, pilot_medians, select_panel
 from ..compute_matching.configs import SamplingConfig
 from ..compute_matching.natural_sampler import open_natural_sampler
 from ..compute_matching.schema import LengthSample
@@ -49,15 +49,6 @@ class CalibrationResult(ExperimentResult):
     samples: list[LengthSample]
 
 
-def interpolate_operations(target: float, pilot_lengths: dict[int, float]) -> int:
-    """Interpolate the operation count between observed pilot medians."""
-    points = sorted((length, operations) for operations, length in pilot_lengths.items())
-    for (low, left), (high, right) in zip(points, points[1:]):
-        if low <= target <= high and high > low:
-            return round(left + (right - left) * (target - low) / (high - low))
-    raise ValueError(f"Target length {target} is outside the pilot range; extend operation_counts.")
-
-
 def calibrate(config: CalibrationConfig, samples: list[LengthSample]) -> CalibrationResult:
     l5_ids, l5_target = select_panel(samples, "L5", config.panel_size)
     hmmt_ids, hmmt_target = select_panel(samples, "HMMT", config.panel_size)
@@ -65,8 +56,8 @@ def calibrate(config: CalibrationConfig, samples: list[LengthSample]) -> Calibra
     pilot_lengths = pilot_medians(pilot_samples, config.operation_counts)
     return CalibrationResult(
         l1_ids=list(config.l1_ids), l5_ids=l5_ids, hmmt_ids=hmmt_ids,
-        short_operations=interpolate_operations(l5_target, pilot_lengths),
-        long_operations=interpolate_operations(hmmt_target, pilot_lengths),
+        short_operations=round(interpolate_size(l5_target, pilot_lengths)),
+        long_operations=round(interpolate_size(hmmt_target, pilot_lengths)),
         l5_target=l5_target, hmmt_target=hmmt_target, pilot_lengths=pilot_lengths, samples=samples,
     )
 

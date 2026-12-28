@@ -19,6 +19,15 @@ def select_panel(samples: list[LengthSample], group: str, size: int) -> tuple[li
     return [index for _, index in selected], float(median(length for length, _ in selected))
 
 
+def interpolate_size(target: float, pilot_lengths: dict[int, float]) -> float:
+    """Interpolate the extension size between observed pilot medians."""
+    points = sorted((length, operations) for operations, length in pilot_lengths.items())
+    for (low, left), (high, right) in zip(points, points[1:]):
+        if low <= target <= high and high > low:
+            return left + (right - left) * (target - low) / (high - low)
+    raise ValueError(f"Target length {target} is outside the pilot range; extend the pilot sizes.")
+
+
 def pilot_medians(samples: list[LengthSample], sizes: tuple[int, ...]) -> dict[int, float]:
     """Take the median correct uncapped completion length at each pilot size."""
     return {

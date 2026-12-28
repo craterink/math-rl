@@ -11,28 +11,24 @@ from tinker_workflows.data.problem import FreeResponseProblem
 from tinker_workflows.data.selection import BenchmarkSelection, load_benchmark_panel
 from tinker_workflows.experiments.results import ExperimentResult
 from tinker_workflows.experiments.stages import ExperimentStage
-from tinker_workflows.model_registry import MODEL_PROFILES, ThinkingEffort
+from tinker_workflows.model_registry import MODEL_PROFILES
 from tinker_workflows.training.backend import SamplingParams
 
+from ..compute_matching.configs import SamplingConfig
 from ..compute_matching.natural_sampler import open_natural_sampler
 from ..panel import DEFAULT_PANEL
 from .problems import extend_arithmetic
 from .schema import calibration_path
 
 
-@dataclass(frozen=True)
-class CalibrationConfig:
-    model: str = "inkling"
-    thinking_effort: ThinkingEffort = "low"
-    temperature: float = 1.0
+@dataclass(frozen=True, kw_only=True)
+class CalibrationConfig(SamplingConfig):
     seed: int = 94
     panel: tuple[BenchmarkSelection, ...] = DEFAULT_PANEL
     # The original pilot used this fixed panel of integer-answer L1 questions.
     l1_ids: tuple[int, ...] = (404, 79, 172, 187, 374, 262, 449, 457, 387, 474, 148, 447)
     panel_size: int = 12
     operation_counts: tuple[int, ...] = (6, 20, 48, 120, 180, 240)
-    reasoning_budget: int = 8192
-    concurrency: int = 32
 
 
 @dataclass(frozen=True)

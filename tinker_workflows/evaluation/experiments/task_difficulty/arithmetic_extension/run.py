@@ -19,20 +19,21 @@ from tinker_workflows.model_registry import MODEL_PROFILES
 from tinker_workflows.training.backend import SamplingParams
 from tinker_workflows.training.evaluation import PolicyEvaluator
 
+from ..compute_matching.configs import InterruptionProbeConfig
 from ..compute_matching.natural_sampler import open_natural_sampler
 from .calibration import CALIBRATION_STAGE
-from .configs import ArithmeticConfig, ArithmeticInputs, build_arithmetic_probe_groups
+from .configs import ArithmeticInputs, build_arithmetic_probe_groups
 from .schema import ArithmeticResult, BudgetResult, calibration_path, results_path
 
 
-class ArithmeticExtension(ReproducibleExperiment[ArithmeticConfig, ArithmeticResult, ArithmeticInputs]):
+class ArithmeticExtension(ReproducibleExperiment[InterruptionProbeConfig, ArithmeticResult, ArithmeticInputs]):
     name = "arithmetic_extension"
     result_type = ArithmeticResult
 
     def __init__(self, *, replay: bool = False):
         self.replay = replay
 
-    def load_prequels(self, config: ArithmeticConfig, prequels: Prequels) -> ArithmeticInputs:
+    def load_prequels(self, config: InterruptionProbeConfig, prequels: Prequels) -> ArithmeticInputs:
         (calibration,) = prequels.load(CALIBRATION_STAGE, calibration_path(config.model))
         return ArithmeticInputs(config, calibration)
 
@@ -101,7 +102,7 @@ async def main() -> None:
     parser.add_argument("--model", choices=MODEL_PROFILES, default="inkling")
     parser.add_argument("--replay", action="store_true")
     args = parser.parse_args()
-    config = ArithmeticConfig(model=args.model)
+    config = InterruptionProbeConfig(model=args.model)
     await ArithmeticExtension(replay=args.replay).run(
         config, results_path(config.model), seed=config.seed, configuration=asdict(config),
     )

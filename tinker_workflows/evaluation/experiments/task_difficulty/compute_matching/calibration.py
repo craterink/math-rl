@@ -30,8 +30,10 @@ def interpolate_size(target: float, pilot_lengths: dict[int, float]) -> float:
 
 def pilot_medians(samples: list[LengthSample], sizes: tuple[int, ...]) -> dict[int, float]:
     """Take the median correct uncapped completion length at each pilot size."""
-    return {
-        size: float(median(sample.completion_tokens for sample in samples
-                           if sample.extension_size == size and sample.correct and not sample.capped))
-        for size in sizes
-    }
+    lengths: dict[int, list[int]] = defaultdict(list)
+    for sample in samples:
+        if sample.correct and not sample.capped and sample.extension_size in sizes:
+            lengths[sample.extension_size].append(sample.completion_tokens)
+    if len(lengths) < 2:
+        raise ValueError("Need correct uncapped samples at two or more pilot sizes")
+    return {size: float(median(values)) for size, values in sorted(lengths.items())}

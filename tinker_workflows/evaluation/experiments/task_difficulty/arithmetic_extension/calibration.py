@@ -16,6 +16,7 @@ from tinker_workflows.training.backend import SamplingParams
 
 from ..compute_matching.configs import SamplingConfig
 from ..compute_matching.natural_sampler import open_natural_sampler
+from ..compute_matching.schema import LengthSample
 from ..panel import DEFAULT_PANEL
 from .problems import extend_arithmetic
 from .schema import calibration_path
@@ -35,16 +36,6 @@ class CalibrationConfig(SamplingConfig):
 class CalibrationInputs:
     config: CalibrationConfig
     replay: bool = False
-
-
-class LengthSample(ExperimentResult):
-    group: str
-    eval_index: int
-    draw: int
-    operations: int  # Zero for an unmodified problem.
-    completion_tokens: int
-    correct: bool
-    capped: bool
 
 
 class CalibrationResult(ExperimentResult):
@@ -90,7 +81,7 @@ def calibrate(config: CalibrationConfig, samples: list[LengthSample]) -> Calibra
     ]
     pilot_lengths = {
         operations: float(median(
-            sample.completion_tokens for sample in successful_pilots if sample.operations == operations
+            sample.completion_tokens for sample in successful_pilots if sample.extension_size == operations
         ))
         for operations in config.operation_counts
     }
@@ -123,7 +114,7 @@ async def execute_calibration(inputs: CalibrationInputs, seed: int) -> list[Cali
                 SamplingParams(config.reasoning_budget, config.temperature, stops, draw_seed),
             )
             return LengthSample(
-                group=group, eval_index=index, draw=draw, operations=operations,
+                group=group, eval_index=index, draw=draw, extension_size=operations,
                 completion_tokens=len(rollout.tokens), correct=evaluator.correct(problem, rollout),
                 capped=rollout.stop_reason == "length",
             )

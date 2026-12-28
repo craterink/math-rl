@@ -1,17 +1,17 @@
 from unittest import TestCase
 
 from tinker_workflows.evaluation.experiments.task_difficulty.arithmetic_extension.calibration import (
-    LengthSample,
     interpolate_operations,
     select_panel,
 )
+from tinker_workflows.evaluation.experiments.task_difficulty.compute_matching.schema import LengthSample
 
 
 class ArithmeticCalibrationTests(TestCase):
     def test_select_panel_samples_length_bands(self):
         samples = [
             LengthSample(
-                group="L5", eval_index=index, draw=draw, operations=0,
+                group="L5", eval_index=index, draw=draw, extension_size=0,
                 completion_tokens=length, correct=True, capped=False,
             )
             for index, length in [(40, 400), (10, 100), (30, 300), (20, 200)]

@@ -2,10 +2,8 @@
 
 import argparse
 import asyncio
-from collections import defaultdict
 from dataclasses import asdict, dataclass
 from random import Random
-from statistics import median
 
 from tinker_workflows.data.problem import FreeResponseProblem
 from tinker_workflows.data.selection import BenchmarkSelection, load_benchmark_panel
@@ -14,6 +12,7 @@ from tinker_workflows.experiments.stages import ExperimentStage
 from tinker_workflows.model_registry import MODEL_PROFILES
 from tinker_workflows.training.backend import SamplingParams
 
+from ..compute_matching.calibration import pilot_medians, select_panel
 from ..compute_matching.configs import SamplingConfig
 from ..compute_matching.natural_sampler import open_natural_sampler
 from ..compute_matching.schema import LengthSample
@@ -50,20 +49,6 @@ class CalibrationResult(ExperimentResult):
     samples: list[LengthSample]
 
 
-def select_panel(samples: list[LengthSample], group: str, size: int) -> tuple[list[int], float]:
-    """Choose length quantiles among problems with two correct, uncapped draws."""
-    lengths: dict[int, list[int]] = defaultdict(list)
-    for sample in samples:
-        if sample.group == group and sample.correct and not sample.capped:
-            lengths[sample.eval_index].append(sample.completion_tokens)
-    eligible = sorted((median(values), index) for index, values in lengths.items() if len(values) >= 2)
-    if len(eligible) < size:
-        raise ValueError(f"Need {size} eligible {group} problems, found {len(eligible)}.")
-    # Pick near the midpoint of each equal-width band in the length-sorted list.
-    selected = [eligible[int((position + 0.5) * len(eligible) / size)] for position in range(size)]
-    return [index for _, index in selected], float(median(length for length, _ in selected))
-
-
 def interpolate_operations(target: float, pilot_lengths: dict[int, float]) -> int:
     """Interpolate the operation count between observed pilot medians."""
     points = sorted((length, operations) for operations, length in pilot_lengths.items())
@@ -76,15 +61,8 @@ def interpolate_operations(target: float, pilot_lengths: dict[int, float]) -> in
 def calibrate(config: CalibrationConfig, samples: list[LengthSample]) -> CalibrationResult:
     l5_ids, l5_target = select_panel(samples, "L5", config.panel_size)
     hmmt_ids, hmmt_target = select_panel(samples, "HMMT", config.panel_size)
-    successful_pilots = [
-        sample for sample in samples if sample.group == "L1" and sample.correct and not sample.capped
-    ]
-    pilot_lengths = {
-        operations: float(median(
-            sample.completion_tokens for sample in successful_pilots if sample.extension_size == operations
-        ))
-        for operations in config.operation_counts
-    }
+    pilot_samples = [sample for sample in samples if sample.group == "L1"]
+    pilot_lengths = pilot_medians(pilot_samples, config.operation_counts)
     return CalibrationResult(
         l1_ids=list(config.l1_ids), l5_ids=l5_ids, hmmt_ids=hmmt_ids,
         short_operations=interpolate_operations(l5_target, pilot_lengths),

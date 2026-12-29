@@ -16,7 +16,7 @@ from tinker_workflows.evaluation.experiments.task_difficulty.compute_matching.sc
 class MatchedStudyTests(IsolatedAsyncioTestCase):
     async def test_study_reuses_pilot_rows_and_shares_the_original_baseline(self):
         sources = {i: FreeResponseProblem(eval_index=i, question=str(i), gold_answer=str(i)) for i in range(500)}
-        extensions = {"add": ArithmeticExtension(sources), "math": MathComposition(sources)}
+        extensions = {"l1_arithmetic": ArithmeticExtension(sources), "l1_composition": MathComposition(sources)}
 
         async def measure(config, jobs, *, replay):
             return [LengthSample(group=j.group, eval_index=j.problem.eval_index, extension_size=j.extension_size,

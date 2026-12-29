@@ -84,8 +84,6 @@ Mean surprisal generally stayed around or below the original problem’s level, 
 
 ![Reasoning length and per-token surprisal for original and extended problems](compute_matching/reasoning_surprisal.png)
 
-*Each dot represents one problem. Diamonds and numbers show group medians.*
-
 Interestingly, I found that solutions to L5 problems are predictable earlier in a reasoning trace than solutions to L1 \* K problems of similar reasoning length, which suggests that instant-prediction performance may tell you more about computation requirements than about problem difficulty.
 
 ![N-token prediction accuracy for all three extensions, their original questions and MATH L5](compute_matching/prediction_accuracy.png)

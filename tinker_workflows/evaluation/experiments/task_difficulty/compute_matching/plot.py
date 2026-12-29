@@ -60,6 +60,13 @@ def plot(rows: list[InterruptionProbeResult], output_dir: Path) -> None:
                 ax.scatter(values, [y] * len(values), color=colors[group], alpha=.4)
                 ax.scatter(median(values), y, color=colors[group], marker="D")
                 ax.text(1.02, y, format(median(values), fmt), transform=ax.get_yaxis_transform(), va="center")
+        fig.legend(
+            handles=[
+                axes[0].scatter([], [], color=TEXT, alpha=.4, label="One problem"),
+                axes[0].scatter([], [], color=TEXT, marker="D", label="Group median (also shown numerically)"),
+            ],
+            loc="outside lower center", ncols=2,
+        )
         fig.savefig(output_dir / "reasoning_surprisal.png")
         plt.close(fig)
 

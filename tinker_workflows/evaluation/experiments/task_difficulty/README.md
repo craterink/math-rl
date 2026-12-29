@@ -2,9 +2,7 @@
 
 Code is included for the main results only (those not in toggles).
 
-- [Basic difficulty sweep](basic_difficulty_sweep/run.py) and [N-token answer probing](forced_answer.py)
-- [Reference selection](compute_matching/references.py), [pilot](compute_matching/pilot.py) and [calibration](compute_matching/calibrate.py)
-- [Problem extensions](compute_matching/extensions.py), [study](compute_matching/run.py) and [instructions for reproducing the comparison](compute_matching/EXPERIMENTS.md)
+All prose written by hand, AI was used for the figures and the code.
 
 ## Math difficulty and reasoning length
 

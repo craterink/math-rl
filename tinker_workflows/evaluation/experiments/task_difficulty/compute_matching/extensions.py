@@ -116,7 +116,7 @@ def gsm8k_sources() -> dict[int, FreeResponseProblem]:
 def load_extensions() -> dict[str, ProblemExtension]:
     math = math_sources()
     return {
-        "add": ArithmeticExtension(math),
-        "math": MathComposition(math),
-        "gsm": GSM8KComposition(gsm8k_sources()),
+        "l1_arithmetic": ArithmeticExtension(math),
+        "l1_composition": MathComposition(math),
+        "gsm8k_composition": GSM8KComposition(gsm8k_sources()),
     }

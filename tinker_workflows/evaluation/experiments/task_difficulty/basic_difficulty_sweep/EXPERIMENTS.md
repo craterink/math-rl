@@ -102,3 +102,11 @@ The normal runner supports exact offline replay with `--replay`. New generation 
 K2.6 hit the 8,192-token cap on 52 contest questions. It solved all 11 it finished. The results measure performance under a deadline, and one sample per problem leaves sampling variance unresolved.
 
 Use the same runner with `--model glm-flash`, `--model kimi26` and `--model kimi31`, then run `python -m "$exp.compare" --large`. K2.6 uses thinking mode. Flash and K3.1 Pro request low effort. The archived experiments used Moonshot’s tokenizer for K3.1 Pro. New runs use the Hugging Face tokenizer and native Tinker parser.
+
+## Add the 128-token interruption
+
+The report compares instant answers, answers after up to 128 reasoning tokens and full reasoning on the same 188 questions. The original figure uses the [recorded counts](../inkling_difficulty/interrupt_answer/EXPERIMENTS.md). After running both sweeps, regenerate the comparison with the per-question results.
+
+```sh
+python -m tinker_workflows.evaluation.experiments.task_difficulty.basic_difficulty_sweep.plot --interrupt-results experiment_outputs/task_difficulty/inkling_difficulty/interrupt_answer/results.jsonl
+```

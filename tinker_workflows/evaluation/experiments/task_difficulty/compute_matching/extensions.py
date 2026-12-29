@@ -8,8 +8,6 @@ from typing import Protocol
 from tinker_workflows.data.benchmarks import load_benchmark
 from tinker_workflows.data.problem import FreeResponseProblem
 
-from ..arithmetic_extension.problems import extend_arithmetic
-
 # Both MATH extensions start from these twelve integer-answer questions.
 L1_ANCHORS = (404, 79, 172, 187, 374, 262, 449, 457, 387, 474, 148, 447)
 PanelRow = list[int]  # The first question is the unmodified baseline.
@@ -38,7 +36,34 @@ class ArithmeticExtension:
         return [[anchor] for anchor in L1_ANCHORS]
 
     def extend(self, row: PanelRow, k: int) -> FreeResponseProblem:
-        return extend_arithmetic(self.sources[row[0]], k)
+        problem = self.sources[row[0]]
+        if k < 0:
+            raise ValueError("Operation count cannot be negative")
+        if k == 0:
+            return problem
+
+        score = int(problem.gold_answer)
+        # Seed by question so longer chains keep the same initial steps.
+        rng = Random(31 * problem.eval_index)
+        steps = []
+        for index in range(k):
+            amount = rng.randint(3, 19)
+            if index % 5 == 2 and score < 500:
+                steps.append("multiply by 2")
+                score *= 2
+            elif score > amount and index % 3 == 1:
+                steps.append(f"subtract {amount}")
+                score -= amount
+            else:
+                steps.append(f"add {amount}")
+                score += amount
+
+        question = (
+            problem.question + "\nUse the result as a starting score. Apply these updates in order, "
+            "each to the previous score. " + "; ".join(steps) + ". What is the final score? "
+            "Box only that final score."
+        )
+        return replace(problem, question=question, gold_answer=str(score), explanation=None)
 
 
 def math_sources() -> dict[int, FreeResponseProblem]:

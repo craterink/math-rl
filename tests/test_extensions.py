@@ -17,6 +17,14 @@ class ExtensionTests(TestCase):
             self.assertEqual([row[0] for row in rows], list(L1_ANCHORS))
             self.assertEqual(extension.extend(rows[0], extension.original_size), self.sources[L1_ANCHORS[0]])
 
+    def test_arithmetic_updates_the_prompt_and_answer_together(self):
+        extension = ArithmeticExtension(self.sources)
+        result = extension.extend([404], 3)
+        self.assertIn("add 17; subtract 8; multiply by 2", result.question)
+        self.assertEqual(result.gold_answer, str((404 + 17 - 8) * 2))
+        with self.assertRaises(ValueError):
+            extension.extend([404], -1)
+
     def test_composition_uses_the_first_k_questions(self):
         extension = MathComposition(self.sources)
         result = extension.extend([2, 7, 11], 2)

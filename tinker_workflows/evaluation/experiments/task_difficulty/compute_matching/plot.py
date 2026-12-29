@@ -37,11 +37,11 @@ def plot(rows: list[InterruptionProbeResult], output_dir: Path) -> None:
     for row in rows:
         groups[row.group].append(row)
     target, = (name for name in groups if name in ("L5", "HMMT"))
-    order = ["L1", "add", "math", "GSM8K", "gsm", target]
+    order = ["L1", "l1_arithmetic", "l1_composition", "GSM8K", "gsm8k_composition", target]
     labels = {
-        "L1": "MATH L1", "add": f"L1 + {groups['add'][0].extension_size}",
-        "math": f"L1 × {groups['math'][0].extension_size}", "GSM8K": "GSM8K",
-        "gsm": f"GSM8K × {groups['gsm'][0].extension_size}", target: target,
+        "L1": "MATH L1", "l1_arithmetic": f"L1 + {groups['l1_arithmetic'][0].extension_size}",
+        "l1_composition": f"L1 × {groups['l1_composition'][0].extension_size}", "GSM8K": "GSM8K",
+        "gsm8k_composition": f"GSM8K × {groups['gsm8k_composition'][0].extension_size}", target: target,
     }
     colors = dict(zip(order, (TEXT, "#176FA1", PURPLE, TEXT, TERRACOTTA, "#008475"), strict=True))
 
@@ -65,7 +65,8 @@ def plot(rows: list[InterruptionProbeResult], output_dir: Path) -> None:
 
         # Connect raw rates for each extension, its own baseline and the same natural target.
         fig, axes = plt.subplots(1, 3, sharey=True, figsize=(13, 4), layout="constrained")
-        for ax, arm, baseline in zip(axes, ("add", "math", "gsm"), ("L1", "L1", "GSM8K"), strict=True):
+        arms = ("l1_arithmetic", "l1_composition", "gsm8k_composition")
+        for ax, arm, baseline in zip(axes, arms, ("L1", "L1", "GSM8K"), strict=True):
             for group in (baseline, target, arm):
                 scores = prediction_accuracy(groups[group])
                 ax.plot([f"{n:,}" for n in scores], list(scores.values()), marker="o", color=colors[group],
